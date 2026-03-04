@@ -1,0 +1,96 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum Role {
+  USER
+  ADMIN
+}
+
+enum TaskType {
+  SPEC_MD
+}
+
+enum AccessType {
+  DEMO
+  FULL
+}
+
+model User {
+  id                  String         @id @default(uuid()) @db.Uuid
+  email               String         @unique
+  passwordHash        String
+  role                Role           @default(USER)
+  createdAt           DateTime       @default(now())
+  courseAccesses      CourseAccess[] @relation("CourseAccessUser")
+  grantedCourseAccess CourseAccess[] @relation("CourseAccessGrantedBy")
+
+  @@map("users")
+}
+
+model Course {
+  id           String         @id @default(uuid()) @db.Uuid
+  title        String
+  description  String
+  isPublished  Boolean        @default(false)
+  demoModuleId String?        @unique @db.Uuid
+  createdAt    DateTime       @default(now())
+  demoModule   Module?        @relation("CourseDemoModule", fields: [demoModuleId], references: [id], onDelete: SetNull)
+  modules      Module[]       @relation("CourseModules")
+  courseAccess CourseAccess[]
+
+  @@map("courses")
+}
+
+model Module {
+  id              String   @id @default(uuid()) @db.Uuid
+  courseId        String   @db.Uuid
+  title           String
+  order           Int
+  contentMarkdown String
+  finalTaskId     String?  @unique @db.Uuid
+  createdAt       DateTime @default(now())
+  course          Course   @relation("CourseModules", fields: [courseId], references: [id], onDelete: Cascade)
+  demoForCourse   Course?  @relation("CourseDemoModule")
+  finalTask       Task?    @relation("ModuleFinalTask", fields: [finalTaskId], references: [id], onDelete: SetNull)
+  tasks           Task[]   @relation("ModuleTasks")
+
+  @@index([courseId, order])
+  @@map("modules")
+}
+
+model Task {
+  id             String    @id @default(uuid()) @db.Uuid
+  moduleId       String    @db.Uuid
+  title          String
+  taskType       TaskType
+  promptMarkdown String
+  rubricMarkdown String
+  createdAt      DateTime  @default(now())
+  module         Module    @relation("ModuleTasks", fields: [moduleId], references: [id], onDelete: Cascade)
+  finalForModule Module?   @relation("ModuleFinalTask")
+
+  @@index([moduleId])
+  @@map("tasks")
+}
+
+model CourseAccess {
+  id              String     @id @default(uuid()) @db.Uuid
+  userId          String     @db.Uuid
+  courseId        String     @db.Uuid
+  accessType      AccessType
+  grantedByUserId String?    @db.Uuid
+  createdAt       DateTime   @default(now())
+  user            User       @relation("CourseAccessUser", fields: [userId], references: [id], onDelete: Cascade)
+  course          Course     @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  grantedByUser   User?      @relation("CourseAccessGrantedBy", fields: [grantedByUserId], references: [id], onDelete: SetNull)
+
+  @@unique([userId, courseId])
+  @@index([courseId])
+  @@map("course_access")
+}

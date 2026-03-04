@@ -1,0 +1,55 @@
+# Repository Guidelines
+
+## Project Structure & Module Organization
+
+This repository is split into two apps:
+
+- `backend/`: NestJS API. Main code lives in `backend/src/`, Prisma schema in `backend/prisma/schema.prisma`, and backend tests in `backend/test/`.
+- `frontend/`: Vite + React client. App entrypoints are in `frontend/src/`.
+- Planning artifacts at the repo root: `spec.md`, `plan.md`, and `checks.md`.
+
+Keep new backend features grouped by domain under `backend/src/<feature>/` (for example, `auth/`, `courses/`, `admin/`). Keep frontend pages under `frontend/src/` until a larger component structure is needed.
+
+## Build, Test, and Development Commands
+
+Run commands from the repo root using `--prefix`:
+
+- `npm --prefix backend install`: install backend dependencies.
+- `npm --prefix backend run start:dev`: start the NestJS API in watch mode.
+- `npm --prefix backend run prisma:generate`: generate the Prisma client.
+- `npm --prefix backend run prisma:migrate:dev`: apply local database migrations.
+- `npm --prefix backend run test`: run backend unit tests.
+- `npm --prefix backend run test:e2e`: run backend e2e tests.
+- `npm --prefix frontend install`: install frontend dependencies.
+- `npm --prefix frontend run dev`: start the Vite dev server.
+- `npm --prefix frontend run build`: type-check and build the frontend.
+
+## Coding Style & Naming Conventions
+
+Use TypeScript across both apps. Prefer 2-space indentation, trailing commas where valid, and single-responsibility modules. Follow NestJS naming on the backend (`*.module.ts`, `*.controller.ts`, `*.service.ts`) and PascalCase for React components.
+
+Use `camelCase` for variables and functions, `PascalCase` for classes and components, and lowercase dashed branch names like `feat/first-module`. Lint with:
+
+- `npm --prefix backend run lint`
+- `npm --prefix frontend run lint`
+
+## Testing Guidelines
+
+Backend testing uses Jest. Place unit tests next to the backend test setup or feature modules, and keep end-to-end coverage in `backend/test/`. Name test files `*.spec.ts` or `*.e2e-spec.ts` to match the existing Jest scripts.
+
+There is no frontend test setup yet. If you add one, keep it lightweight and align it with the current Vite + React structure.
+
+## Commit & Pull Request Guidelines
+
+This branch has no commits yet, so there is no established history to copy. Use short, imperative commit subjects such as `Add demo access guard` or `Scaffold admin course endpoints`.
+
+For pull requests, include:
+
+- a clear summary of behavior changes
+- linked issue or task reference when available
+- notes on schema changes, new env vars, or migration steps
+- screenshots only for meaningful UI changes
+
+## Security & Configuration Tips
+
+Do not commit secrets. Use `backend/.env.example` as the template for required backend environment variables. Auth is cookie-based JWT, so keep cookie settings and CORS changes deliberate and review them carefully.
