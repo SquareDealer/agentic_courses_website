@@ -1,4 +1,7 @@
+/* eslint-disable react-refresh/only-export-components */
 import { createBrowserRouter, Link, Outlet } from 'react-router-dom';
+
+import LearnPage from './pages/LearnPage';
 
 function Layout() {
   return (
@@ -59,15 +62,6 @@ function AuthPage() {
     <PlaceholderPage
       title="Auth"
       description="Placeholder login and registration page."
-    />
-  );
-}
-
-function LearnPage() {
-  return (
-    <PlaceholderPage
-      title="Learn"
-      description="Placeholder learning page. This will eventually load a protected module."
     />
   );
 }
