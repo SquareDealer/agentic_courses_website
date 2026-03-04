@@ -1,0 +1,46 @@
+import { Injectable, NotFoundException } from '@nestjs/common';
+
+import { AccessService } from '../access/access.service';
+import { PrismaService } from '../prisma/prisma.service';
+
+@Injectable()
+export class ModulesService {
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly accessService: AccessService,
+  ) {}
+
+  async getModuleById(userId: string, moduleId: string) {
+    await this.accessService.assertModuleReadAccess(userId, moduleId);
+
+    const moduleRecord = await this.prisma.module.findUnique({
+      where: {
+        id: moduleId,
+      },
+      select: {
+        id: true,
+        courseId: true,
+        title: true,
+        order: true,
+        contentMarkdown: true,
+        finalTaskId: true,
+        tasks: {
+          orderBy: {
+            createdAt: 'asc',
+          },
+          select: {
+            id: true,
+            title: true,
+            taskType: true,
+          },
+        },
+      },
+    });
+
+    if (!moduleRecord) {
+      throw new NotFoundException('Module not found');
+    }
+
+    return moduleRecord;
+  }
+}

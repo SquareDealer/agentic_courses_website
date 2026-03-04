@@ -2,6 +2,7 @@
   "name": "course-product-backend",
   "version": "0.0.1",
   "private": true,
+  "engines": { "node": ">=20.11" },
   "scripts": {
     "start": "nest start",
     "start:dev": "nest start --watch",

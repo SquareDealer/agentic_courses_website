@@ -1,16 +1,17 @@
 import eslint from '@eslint/js';
-import tseslint from 'typescript-eslint';
+import tsParser from '@typescript-eslint/parser';
+import tsPlugin from '@typescript-eslint/eslint-plugin';
 import globals from 'globals';
 
-export default tseslint.config(
+export default [
   {
     ignores: ['dist/**'],
   },
   eslint.configs.recommended,
-  ...tseslint.configs.recommended,
   {
     files: ['**/*.ts'],
     languageOptions: {
+      parser: tsParser,
       globals: {
         ...globals.node,
       },
@@ -19,8 +20,12 @@ export default tseslint.config(
         tsconfigRootDir: import.meta.dirname,
       },
     },
+    plugins: {
+      '@typescript-eslint': tsPlugin,
+    },
     rules: {
+      ...tsPlugin.configs.recommended.rules,
       '@typescript-eslint/no-floating-promises': 'error',
     },
   },
-);
+];

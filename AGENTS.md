@@ -8,14 +8,18 @@ This repository is split into two apps:
 - `frontend/`: Vite + React client. App entrypoints are in `frontend/src/`.
 - Planning artifacts at the repo root: `spec.md`, `plan.md`, and `checks.md`.
 
-Keep new backend features grouped by domain under `backend/src/<feature>/` (for example, `auth/`, `courses/`, `admin/`). Keep frontend pages under `frontend/src/` until a larger component structure is needed.
+Keep new backend features grouped by domain under `backend/src/<feature>/`. Current backend domains include `auth/`, `courses/`, `demo/`, `modules/`, `tasks/`, `course-access/`, `access/`, and `admin/`. Shared guards and decorators live under `backend/src/common/`.
+
+Keep frontend pages under `frontend/src/` until a larger component structure is needed.
 
 ## Build, Test, and Development Commands
 
 Run commands from the repo root using `--prefix`:
 
 - `npm --prefix backend install`: install backend dependencies.
+- `npm --prefix backend run build`: build the NestJS API.
 - `npm --prefix backend run start:dev`: start the NestJS API in watch mode.
+- `npm --prefix backend run lint`: lint backend TypeScript files.
 - `npm --prefix backend run prisma:generate`: generate the Prisma client.
 - `npm --prefix backend run prisma:migrate:dev`: apply local database migrations.
 - `npm --prefix backend run test`: run backend unit tests.
@@ -23,6 +27,9 @@ Run commands from the repo root using `--prefix`:
 - `npm --prefix frontend install`: install frontend dependencies.
 - `npm --prefix frontend run dev`: start the Vite dev server.
 - `npm --prefix frontend run build`: type-check and build the frontend.
+- `npm --prefix frontend run lint`: lint frontend TypeScript and TSX files.
+
+Backend currently targets Node.js `>=20.11`.
 
 ## Coding Style & Naming Conventions
 
@@ -36,6 +43,8 @@ Use `camelCase` for variables and functions, `PascalCase` for classes and compon
 ## Testing Guidelines
 
 Backend testing uses Jest. Place unit tests next to the backend test setup or feature modules, and keep end-to-end coverage in `backend/test/`. Name test files `*.spec.ts` or `*.e2e-spec.ts` to match the existing Jest scripts.
+
+Shared backend e2e helpers live in `backend/test/helpers/`, and local test-only type shims live in `backend/test/types/`. Prefer extending those helpers instead of duplicating Nest app bootstrap or auth cookie setup in each e2e file.
 
 There is no frontend test setup yet. If you add one, keep it lightweight and align it with the current Vite + React structure.
 
