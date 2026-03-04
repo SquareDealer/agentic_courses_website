@@ -1,7 +1,10 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
+import type { ReviewerOutput } from '@prisma/client';
 
 import { AccessService } from '../access/access.service';
 import { PrismaService } from '../prisma/prisma.service';
+import type { ReviewResponseDto } from '../submissions/dto/review-response.dto';
+import type { SubmitTaskDto } from './dto/submit-task.dto';
 
 @Injectable()
 export class TasksService {
@@ -32,5 +35,90 @@ export class TasksService {
     }
 
     return task;
+  }
+
+  async submitTask(userId: string, taskId: string, input: SubmitTaskDto) {
+    await this.accessService.assertTaskReadAccess(userId, taskId);
+
+    const submission = await this.prisma.taskSubmission.create({
+      data: {
+        taskId,
+        userId,
+        specMarkdown: input.specMarkdown,
+      },
+      select: {
+        id: true,
+      },
+    });
+
+    return {
+      submissionId: submission.id,
+    };
+  }
+
+  async getLatestSubmission(userId: string, taskId: string) {
+    await this.accessService.assertTaskReadAccess(userId, taskId);
+
+    const submission = await this.prisma.taskSubmission.findFirst({
+      where: {
+        taskId,
+        userId,
+      },
+      orderBy: {
+        createdAt: 'desc',
+      },
+      include: {
+        plannerOutput: true,
+        reviewerOutput: true,
+      },
+    });
+
+    if (!submission) {
+      throw new NotFoundException('Submission not found');
+    }
+
+    return {
+      submission: {
+        id: submission.id,
+        taskId: submission.taskId,
+        userId: submission.userId,
+        specMarkdown: submission.specMarkdown,
+        createdAt: submission.createdAt,
+      },
+      plan: submission.plannerOutput
+        ? {
+            planMarkdown: submission.plannerOutput.planMarkdown,
+            model: submission.plannerOutput.model,
+            promptVersion: submission.plannerOutput.promptVersion,
+            createdAt: submission.plannerOutput.createdAt,
+          }
+        : undefined,
+      review: submission.reviewerOutput
+        ? this.mapReview(submission.reviewerOutput)
+        : undefined,
+    };
+  }
+
+  private mapReview(reviewerOutput: ReviewerOutput): ReviewResponseDto & {
+    model: string;
+    promptVersion: string;
+    createdAt: Date;
+  } {
+    return {
+      scorePercent: reviewerOutput.scorePercent,
+      summary: reviewerOutput.summary,
+      issues: reviewerOutput.issuesJson as ReviewResponseDto['issues'],
+      ambiguities:
+        reviewerOutput.ambiguitiesJson as ReviewResponseDto['ambiguities'],
+      missingRequirements:
+        reviewerOutput.missingRequirementsJson as ReviewResponseDto['missingRequirements'],
+      strongPoints:
+        reviewerOutput.strongPointsJson as ReviewResponseDto['strongPoints'],
+      suggestions:
+        reviewerOutput.suggestionsJson as ReviewResponseDto['suggestions'],
+      model: reviewerOutput.model,
+      promptVersion: reviewerOutput.promptVersion,
+      createdAt: reviewerOutput.createdAt,
+    };
   }
 }

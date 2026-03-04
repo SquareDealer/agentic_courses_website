@@ -29,6 +29,7 @@ model User {
   createdAt           DateTime       @default(now())
   courseAccesses      CourseAccess[] @relation("CourseAccessUser")
   grantedCourseAccess CourseAccess[] @relation("CourseAccessGrantedBy")
+  taskSubmissions     TaskSubmission[]
 
   @@map("users")
 }
@@ -74,9 +75,56 @@ model Task {
   createdAt      DateTime  @default(now())
   module         Module    @relation("ModuleTasks", fields: [moduleId], references: [id], onDelete: Cascade)
   finalForModule Module?   @relation("ModuleFinalTask")
+  submissions    TaskSubmission[]
 
   @@index([moduleId])
   @@map("tasks")
+}
+
+model TaskSubmission {
+  id            String         @id @default(uuid()) @db.Uuid
+  taskId        String         @db.Uuid
+  userId        String         @db.Uuid
+  specMarkdown  String
+  createdAt     DateTime       @default(now())
+  task          Task           @relation(fields: [taskId], references: [id], onDelete: Cascade)
+  user          User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+  plannerOutput PlannerOutput?
+  reviewerOutput ReviewerOutput?
+
+  @@index([userId, taskId, createdAt])
+  @@map("task_submissions")
+}
+
+model PlannerOutput {
+  id            String         @id @default(uuid()) @db.Uuid
+  submissionId  String         @unique @db.Uuid
+  planMarkdown  String
+  model         String
+  promptVersion String
+  createdAt     DateTime       @default(now())
+  submission    TaskSubmission @relation(fields: [submissionId], references: [id], onDelete: Cascade)
+
+  @@map("planner_outputs")
+}
+
+model ReviewerOutput {
+  id                      String         @id @default(uuid()) @db.Uuid
+  submissionId            String         @unique @db.Uuid
+  scorePercent            Int
+  summary                 String
+  issuesJson              Json
+  suggestionsJson         Json
+  ambiguitiesJson         Json
+  missingRequirementsJson Json
+  strongPointsJson        Json
+  rawJson                 Json
+  model                   String
+  promptVersion           String
+  createdAt               DateTime       @default(now())
+  submission              TaskSubmission @relation(fields: [submissionId], references: [id], onDelete: Cascade)
+
+  @@map("reviewer_outputs")
 }
 
 model CourseAccess {
