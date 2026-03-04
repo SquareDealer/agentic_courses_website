@@ -1,8 +1,22 @@
 import type {
+  AdminCourse,
+  AdminModule,
+  AdminTask,
+  CourseAccess,
+  CourseDetail,
+  CourseSummary,
+  CreateCourseDto,
+  CreateModuleDto,
+  CreateTaskDto,
+  GrantCourseAccessDto,
   LatestSubmissionResponse,
   ModuleRecord,
   ReviewRecord,
   TaskRecord,
+  UpdateCourseDto,
+  UpdateModuleDto,
+  UpdateTaskDto,
+  User,
 } from '../types';
 
 const API_BASE_URL = import.meta.env.VITE_API_BASE_URL ?? 'http://localhost:3000';
@@ -56,6 +70,50 @@ async function requestJson<T>(path: string, init?: RequestInit): Promise<T> {
   return (await response.json()) as T;
 }
 
+/* ── Auth ───────────────────────────────────────────── */
+
+export function register(email: string, password: string) {
+  return requestJson<User>('/auth/register', {
+    method: 'POST',
+    body: JSON.stringify({ email, password }),
+  });
+}
+
+export function login(email: string, password: string) {
+  return requestJson<User>('/auth/login', {
+    method: 'POST',
+    body: JSON.stringify({ email, password }),
+  });
+}
+
+export function logout() {
+  return requestJson<void>('/auth/logout', { method: 'POST' });
+}
+
+export function getMe() {
+  return requestJson<User>('/me');
+}
+
+/* ── Courses (public) ───────────────────────────────── */
+
+export function getCourses() {
+  return requestJson<CourseSummary[]>('/courses');
+}
+
+export function getCourse(courseId: string) {
+  return requestJson<CourseDetail>(`/courses/${courseId}`);
+}
+
+/* ── Demo ───────────────────────────────────────────── */
+
+export function startDemo(courseId: string) {
+  return requestJson<CourseAccess>(`/courses/${courseId}/demo/start`, {
+    method: 'POST',
+  });
+}
+
+/* ── Modules / Tasks / Submissions (learning) ───────── */
+
 export function getModule(moduleId: string) {
   return requestJson<ModuleRecord>(`/modules/${moduleId}`);
 }
@@ -86,5 +144,90 @@ export function generatePlan(submissionId: string) {
 export function reviewSpec(submissionId: string) {
   return requestJson<{ review: ReviewRecord }>(`/submissions/${submissionId}/review`, {
     method: 'POST',
+  });
+}
+
+/* ── Admin: users ───────────────────────────────────── */
+
+export function getAdminUsers() {
+  return requestJson<User[]>('/admin/users');
+}
+
+/* ── Admin: courses ─────────────────────────────────── */
+
+export function getAdminCourses() {
+  return requestJson<AdminCourse[]>('/admin/courses');
+}
+
+export function createCourse(dto: CreateCourseDto) {
+  return requestJson<AdminCourse>('/admin/courses', {
+    method: 'POST',
+    body: JSON.stringify(dto),
+  });
+}
+
+export function updateCourse(courseId: string, dto: UpdateCourseDto) {
+  return requestJson<AdminCourse>(`/admin/courses/${courseId}`, {
+    method: 'PATCH',
+    body: JSON.stringify(dto),
+  });
+}
+
+export function deleteCourse(courseId: string) {
+  return requestJson<void>(`/admin/courses/${courseId}`, { method: 'DELETE' });
+}
+
+/* ── Admin: modules ─────────────────────────────────── */
+
+export function createModule(courseId: string, dto: CreateModuleDto) {
+  return requestJson<AdminModule>(`/admin/courses/${courseId}/modules`, {
+    method: 'POST',
+    body: JSON.stringify(dto),
+  });
+}
+
+export function updateModule(moduleId: string, dto: UpdateModuleDto) {
+  return requestJson<AdminModule>(`/admin/modules/${moduleId}`, {
+    method: 'PATCH',
+    body: JSON.stringify(dto),
+  });
+}
+
+export function deleteModule(moduleId: string) {
+  return requestJson<void>(`/admin/modules/${moduleId}`, { method: 'DELETE' });
+}
+
+/* ── Admin: tasks ───────────────────────────────────── */
+
+export function createTask(moduleId: string, dto: CreateTaskDto) {
+  return requestJson<AdminTask>(`/admin/modules/${moduleId}/tasks`, {
+    method: 'POST',
+    body: JSON.stringify(dto),
+  });
+}
+
+export function updateTask(taskId: string, dto: UpdateTaskDto) {
+  return requestJson<AdminTask>(`/admin/tasks/${taskId}`, {
+    method: 'PATCH',
+    body: JSON.stringify(dto),
+  });
+}
+
+export function deleteTask(taskId: string) {
+  return requestJson<void>(`/admin/tasks/${taskId}`, { method: 'DELETE' });
+}
+
+/* ── Admin: course access ───────────────────────────── */
+
+export function grantCourseAccess(dto: GrantCourseAccessDto) {
+  return requestJson<CourseAccess>('/admin/course-access', {
+    method: 'POST',
+    body: JSON.stringify(dto),
+  });
+}
+
+export function revokeCourseAccess(userId: string, courseId: string) {
+  return requestJson<void>(`/admin/course-access/${userId}/${courseId}`, {
+    method: 'DELETE',
   });
 }

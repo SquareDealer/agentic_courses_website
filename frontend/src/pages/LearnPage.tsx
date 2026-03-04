@@ -1,6 +1,11 @@
 import { useEffect, useState } from 'react';
 import { useParams } from 'react-router-dom';
 
+import Badge from '../components/Badge';
+import Button from '../components/Button';
+import ErrorBlock from '../components/ErrorBlock';
+import LoadingSpinner from '../components/LoadingSpinner';
+import Markdown from '../components/Markdown';
 import {
   ApiError,
   generatePlan,
@@ -19,51 +24,18 @@ import type {
 
 type LoadState = 'idle' | 'loading' | 'ready' | 'error';
 
-function MarkdownBlock(props: { content: string; minHeight?: number }) {
-  return (
-    <pre
-      style={{
-        background: '#f7f4ed',
-        border: '1px solid #d9d0c0',
-        borderRadius: 12,
-        fontFamily: '"IBM Plex Mono", "SFMono-Regular", monospace',
-        fontSize: 14,
-        lineHeight: 1.55,
-        margin: 0,
-        minHeight: props.minHeight ?? 0,
-        overflowX: 'auto',
-        padding: 16,
-        whiteSpace: 'pre-wrap',
-      }}
-    >
-      {props.content}
-    </pre>
-  );
-}
-
 function SeverityBadge(props: { severity: 'low' | 'medium' | 'high' }) {
-  const tone =
+  const variant =
     props.severity === 'high'
-      ? { background: '#fdd8d2', color: '#7c1d12' }
+      ? 'error'
       : props.severity === 'medium'
-        ? { background: '#fde7b3', color: '#7a4b00' }
-        : { background: '#d9efe4', color: '#1e5b3a' };
+        ? 'warning'
+        : 'success';
 
   return (
-    <span
-      style={{
-        ...tone,
-        borderRadius: 999,
-        display: 'inline-block',
-        fontSize: 12,
-        fontWeight: 700,
-        letterSpacing: '0.02em',
-        padding: '4px 8px',
-        textTransform: 'uppercase',
-      }}
-    >
+    <Badge variant={variant} className="uppercase tracking-wide">
       {props.severity}
-    </span>
+    </Badge>
   );
 }
 
@@ -71,72 +43,36 @@ function ReviewPanel(props: { review: ReviewRecord }) {
   const { review } = props;
 
   return (
-    <section
-      style={{
-        background: '#fffaf1',
-        border: '1px solid #dfd4be',
-        borderRadius: 16,
-        padding: 20,
-      }}
-    >
-      <div
-        style={{
-          alignItems: 'center',
-          display: 'flex',
-          gap: 16,
-          marginBottom: 16,
-        }}
-      >
-        <div
-          style={{
-            background: '#102a43',
-            borderRadius: 18,
-            color: '#f0f4f8',
-            fontSize: 32,
-            fontWeight: 700,
-            minWidth: 92,
-            padding: '12px 14px',
-            textAlign: 'center',
-          }}
-        >
+    <section className="rounded-xl border border-border-light bg-surface-alt p-5">
+      <div className="flex items-center gap-4 mb-4">
+        <div className="bg-gray-900 text-white rounded-2xl text-3xl font-bold min-w-[92px] py-3 px-3.5 text-center">
           {review.scorePercent}%
         </div>
         <div>
-          <h3 style={{ margin: '0 0 6px' }}>Review</h3>
-          <p style={{ color: '#3e4c59', margin: 0 }}>{review.summary}</p>
+          <h3 className="text-lg font-semibold mb-1">Review</h3>
+          <p className="text-text-secondary text-sm m-0">{review.summary}</p>
         </div>
       </div>
 
-      <div style={{ display: 'grid', gap: 16 }}>
+      <div className="grid gap-4">
+        {/* Issues */}
         <section>
-          <h4 style={{ margin: '0 0 8px' }}>Issues</h4>
+          <h4 className="font-semibold mb-2">Issues</h4>
           {review.issues.length === 0 ? (
-            <p style={{ margin: 0 }}>No major issues reported.</p>
+            <p className="text-text-secondary text-sm">No major issues reported.</p>
           ) : (
-            <div style={{ display: 'grid', gap: 12 }}>
+            <div className="grid gap-3">
               {review.issues.map((issue) => (
                 <article
                   key={`${issue.title}-${issue.detail}`}
-                  style={{
-                    background: '#ffffff',
-                    border: '1px solid #e4d9c4',
-                    borderRadius: 12,
-                    padding: 14,
-                  }}
+                  className="bg-surface border border-border-light rounded-lg p-3.5"
                 >
-                  <div
-                    style={{
-                      alignItems: 'center',
-                      display: 'flex',
-                      gap: 10,
-                      marginBottom: 6,
-                    }}
-                  >
-                    <strong>{issue.title}</strong>
+                  <div className="flex items-center gap-2.5 mb-1.5">
+                    <strong className="text-sm">{issue.title}</strong>
                     <SeverityBadge severity={issue.severity} />
                   </div>
-                  <p style={{ margin: '0 0 8px' }}>{issue.detail}</p>
-                  <p style={{ color: '#52606d', margin: 0 }}>
+                  <p className="text-sm mb-2">{issue.detail}</p>
+                  <p className="text-sm text-text-secondary m-0">
                     Fix: {issue.howToFix}
                   </p>
                 </article>
@@ -145,25 +81,21 @@ function ReviewPanel(props: { review: ReviewRecord }) {
           )}
         </section>
 
+        {/* Ambiguities */}
         <section>
-          <h4 style={{ margin: '0 0 8px' }}>Ambiguities</h4>
+          <h4 className="font-semibold mb-2">Ambiguities</h4>
           {review.ambiguities.length === 0 ? (
-            <p style={{ margin: 0 }}>No ambiguities reported.</p>
+            <p className="text-text-secondary text-sm">No ambiguities reported.</p>
           ) : (
-            <div style={{ display: 'grid', gap: 12 }}>
+            <div className="grid gap-3">
               {review.ambiguities.map((item) => (
                 <article
                   key={`${item.unclearPart}-${item.whyUnclear}`}
-                  style={{
-                    background: '#ffffff',
-                    border: '1px solid #e4d9c4',
-                    borderRadius: 12,
-                    padding: 14,
-                  }}
+                  className="bg-surface border border-border-light rounded-lg p-3.5"
                 >
-                  <strong>{item.unclearPart}</strong>
-                  <p style={{ margin: '6px 0' }}>{item.whyUnclear}</p>
-                  <ul style={{ margin: 0, paddingLeft: 18 }}>
+                  <strong className="text-sm">{item.unclearPart}</strong>
+                  <p className="text-sm my-1.5">{item.whyUnclear}</p>
+                  <ul className="text-sm m-0 pl-5">
                     {item.questionsToAsk.map((question) => (
                       <li key={question}>{question}</li>
                     ))}
@@ -174,24 +106,20 @@ function ReviewPanel(props: { review: ReviewRecord }) {
           )}
         </section>
 
+        {/* Suggestions */}
         <section>
-          <h4 style={{ margin: '0 0 8px' }}>Suggestions</h4>
+          <h4 className="font-semibold mb-2">Suggestions</h4>
           {review.suggestions.length === 0 ? (
-            <p style={{ margin: 0 }}>No suggestions reported.</p>
+            <p className="text-text-secondary text-sm">No suggestions reported.</p>
           ) : (
-            <div style={{ display: 'grid', gap: 12 }}>
+            <div className="grid gap-3">
               {review.suggestions.map((item) => (
                 <article
                   key={`${item.suggestion}-${item.rationale}`}
-                  style={{
-                    background: '#ffffff',
-                    border: '1px solid #e4d9c4',
-                    borderRadius: 12,
-                    padding: 14,
-                  }}
+                  className="bg-surface border border-border-light rounded-lg p-3.5"
                 >
-                  <strong>{item.suggestion}</strong>
-                  <p style={{ color: '#52606d', margin: '6px 0 0' }}>
+                  <strong className="text-sm">{item.suggestion}</strong>
+                  <p className="text-sm text-text-secondary mt-1.5 mb-0">
                     {item.rationale}
                   </p>
                 </article>
@@ -226,7 +154,6 @@ export default function LearnPage() {
     if (!courseId || !moduleId) {
       setLoadState('error');
       setLoadError('Route parameters are missing.');
-
       return;
     }
 
@@ -239,11 +166,7 @@ export default function LearnPage() {
 
       try {
         const nextModule = await getModule(resolvedModuleId);
-
-        if (cancelled) {
-          return;
-        }
-
+        if (cancelled) return;
         setModuleRecord(nextModule);
 
         if (!nextModule.finalTaskId) {
@@ -258,26 +181,15 @@ export default function LearnPage() {
         }
 
         const nextTask = await getTask(nextModule.finalTaskId);
-
-        if (cancelled) {
-          return;
-        }
-
+        if (cancelled) return;
         setTaskRecord(nextTask);
 
         try {
           const latest = await getLatestSubmission(nextTask.id);
-
-          if (cancelled) {
-            return;
-          }
-
+          if (cancelled) return;
           applyLatestSubmission(latest);
         } catch (error) {
-          if (cancelled) {
-            return;
-          }
-
+          if (cancelled) return;
           if (error instanceof ApiError && error.status === 404) {
             setCurrentSubmissionId(null);
             setSavedSpecMarkdown('');
@@ -291,10 +203,7 @@ export default function LearnPage() {
 
         setLoadState('ready');
       } catch (error) {
-        if (cancelled) {
-          return;
-        }
-
+        if (cancelled) return;
         setLoadState('error');
         setLoadError(error instanceof Error ? error.message : 'Load failed');
       }
@@ -309,10 +218,7 @@ export default function LearnPage() {
     }
 
     void load();
-
-    return () => {
-      cancelled = true;
-    };
+    return () => { cancelled = true; };
   }, [courseId, moduleId]);
 
   const needsRegeneration =
@@ -323,33 +229,27 @@ export default function LearnPage() {
     if (!taskRecord) {
       throw new Error('Final task is not available for this module.');
     }
-
     if (!specMarkdown.trim()) {
       throw new Error('Spec (.md) is required.');
     }
-
     if (currentSubmissionId && specMarkdown === savedSpecMarkdown) {
       return currentSubmissionId;
     }
 
     const response = await submitTask(taskRecord.id, specMarkdown);
-
     setCurrentSubmissionId(response.submissionId);
     setSavedSpecMarkdown(specMarkdown);
     setPlanMarkdown(null);
     setReview(null);
-
     return response.submissionId;
   }
 
   async function handleGeneratePlan() {
     setPlanLoading(true);
     setPlanError(null);
-
     try {
       const submissionId = await ensureSubmissionForCurrentSpec();
       const response = await generatePlan(submissionId);
-
       setPlanMarkdown(response.planMarkdown);
     } catch (error) {
       setPlanError(error instanceof Error ? error.message : 'Plan generation failed');
@@ -361,11 +261,9 @@ export default function LearnPage() {
   async function handleReviewSpec() {
     setReviewLoading(true);
     setReviewError(null);
-
     try {
       const submissionId = await ensureSubmissionForCurrentSpec();
       const response = await reviewSpec(submissionId);
-
       setReview(response.review);
     } catch (error) {
       setReviewError(error instanceof Error ? error.message : 'Review failed');
@@ -375,210 +273,130 @@ export default function LearnPage() {
   }
 
   if (loadState === 'loading') {
-    return <p>Loading learning workspace…</p>;
+    return (
+      <div className="flex justify-center py-20">
+        <LoadingSpinner size="lg" />
+      </div>
+    );
   }
 
   if (loadState === 'error') {
-    return <p style={{ color: '#a61b1b' }}>{loadError}</p>;
+    return <ErrorBlock message={loadError ?? 'Load failed'} />;
   }
 
   return (
-    <section
-      style={{
-        display: 'grid',
-        gap: 20,
-      }}
-    >
-      <header
-        style={{
-          background:
-            'linear-gradient(135deg, rgba(16,42,67,1) 0%, rgba(72,128,173,1) 100%)',
-          borderRadius: 20,
-          color: '#f0f4f8',
-          padding: 24,
-        }}
-      >
-        <p style={{ margin: '0 0 8px', opacity: 0.8 }}>
-          Course {courseId} • Module {moduleRecord?.order}
+    <section className="grid gap-5">
+      {/* Hero header */}
+      <header className="bg-gradient-to-br from-gray-900 to-blue-700 rounded-xl text-white p-6">
+        <p className="mb-2 text-sm opacity-80">
+          Course {courseId} &bull; Module {moduleRecord?.order}
         </p>
-        <h2 style={{ fontSize: 32, margin: '0 0 8px' }}>{moduleRecord?.title}</h2>
-        <p style={{ margin: 0, maxWidth: 720, opacity: 0.9 }}>
+        <h2 className="text-3xl font-semibold mb-2">{moduleRecord?.title}</h2>
+        <p className="m-0 max-w-2xl opacity-90 text-sm">
           Draft the final task spec, generate a plan, and request a structured
           review without leaving the module.
         </p>
       </header>
 
-      {moduleRecord ? (
+      {/* Module content */}
+      {moduleRecord && (
         <section>
-          <h3 style={{ margin: '0 0 10px' }}>Module content</h3>
-          <MarkdownBlock content={moduleRecord.contentMarkdown} />
+          <h3 className="font-semibold mb-2.5">Module content</h3>
+          <div className="border border-border-light rounded-xl p-4 bg-neutral">
+            <Markdown content={moduleRecord.contentMarkdown} />
+          </div>
         </section>
-      ) : null}
+      )}
 
+      {/* No final task */}
       {!taskRecord ? (
-        <section
-          style={{
-            background: '#fff5f5',
-            border: '1px solid #f5c6c6',
-            borderRadius: 16,
-            padding: 18,
-          }}
-        >
-          <h3 style={{ margin: '0 0 8px' }}>Final task unavailable</h3>
-          <p style={{ margin: 0 }}>
+        <section className="bg-red-50 border border-red-200 rounded-xl p-4">
+          <h3 className="font-semibold mb-2">Final task unavailable</h3>
+          <p className="text-sm text-text-secondary m-0">
             This module does not have a configured final task yet.
           </p>
         </section>
       ) : (
-        <section
-          style={{
-            background: '#ffffff',
-            border: '1px solid #d9d0c0',
-            borderRadius: 20,
-            display: 'grid',
-            gap: 18,
-            padding: 22,
-          }}
-        >
+        /* Task panel */
+        <section className="bg-surface border border-border-light rounded-xl grid gap-4 p-5">
           <header>
-            <p
-              style={{
-                color: '#7b5e2e',
-                fontSize: 12,
-                fontWeight: 700,
-                letterSpacing: '0.08em',
-                margin: '0 0 8px',
-                textTransform: 'uppercase',
-              }}
-            >
+            <p className="text-xs font-bold tracking-widest text-warning uppercase mb-2">
               Final task
             </p>
-            <h3 style={{ margin: '0 0 8px' }}>{taskRecord.title}</h3>
-            <p style={{ color: '#52606d', margin: 0 }}>
-              Write your spec in Markdown, then generate a plan and request a
-              review.
+            <h3 className="font-semibold mb-2">{taskRecord.title}</h3>
+            <p className="text-sm text-text-secondary m-0">
+              Write your spec in Markdown, then generate a plan and request a review.
             </p>
           </header>
 
+          {/* Task prompt */}
           <section>
-            <h4 style={{ margin: '0 0 10px' }}>Task prompt</h4>
-            <MarkdownBlock content={taskRecord.promptMarkdown} />
+            <h4 className="font-semibold mb-2.5 text-sm">Task prompt</h4>
+            <div className="border border-border-light rounded-xl p-4 bg-neutral">
+              <Markdown content={taskRecord.promptMarkdown} />
+            </div>
           </section>
 
-          <label style={{ display: 'grid', gap: 10 }}>
-            <span style={{ fontWeight: 700 }}>Spec (.md)</span>
+          {/* Spec textarea */}
+          <label className="grid gap-2.5">
+            <span className="text-sm font-semibold">Spec (.md)</span>
             <textarea
               value={specMarkdown}
-              onChange={(event) => setSpecMarkdown(event.target.value)}
+              onChange={(e) => setSpecMarkdown(e.target.value)}
               placeholder="Write your Markdown spec here"
               rows={14}
-              style={{
-                border: '1px solid #c7bca7',
-                borderRadius: 12,
-                fontFamily: '"IBM Plex Mono", "SFMono-Regular", monospace',
-                fontSize: 14,
-                lineHeight: 1.55,
-                minHeight: 280,
-                padding: 14,
-                resize: 'vertical',
-              }}
+              className="border border-border-medium rounded-lg font-mono text-sm leading-relaxed min-h-[280px] p-3.5 resize-y focus:border-primary focus:ring-1 focus:ring-primary focus:outline-none"
             />
           </label>
 
-          {needsRegeneration ? (
-            <p
-              style={{
-                background: '#fff4d6',
-                border: '1px solid #f4d37a',
-                borderRadius: 12,
-                color: '#7a4b00',
-                margin: 0,
-                padding: 12,
-              }}
-            >
+          {/* Stale warning */}
+          {needsRegeneration && (
+            <p className="bg-amber-50 border border-amber-300 rounded-lg text-amber-700 text-sm m-0 p-3">
               Spec changed, regenerate plan/review.
             </p>
-          ) : null}
+          )}
 
-          <div
-            style={{
-              display: 'flex',
-              flexWrap: 'wrap',
-              gap: 12,
-            }}
-          >
-            <button
+          {/* Action buttons */}
+          <div className="flex flex-wrap gap-3">
+            <Button
               disabled={planLoading || reviewLoading}
               onClick={() => void handleGeneratePlan()}
-              style={{
-                background: '#102a43',
-                border: 'none',
-                borderRadius: 999,
-                color: '#f0f4f8',
-                cursor: 'pointer',
-                fontWeight: 700,
-                padding: '12px 18px',
-              }}
-              type="button"
+              loading={planLoading}
             >
               {planLoading ? 'Generating plan…' : 'Generate plan'}
-            </button>
-            <button
+            </Button>
+            <Button
+              variant="secondary"
               disabled={planLoading || reviewLoading}
               onClick={() => void handleReviewSpec()}
-              style={{
-                background: '#d9e2ec',
-                border: 'none',
-                borderRadius: 999,
-                color: '#102a43',
-                cursor: 'pointer',
-                fontWeight: 700,
-                padding: '12px 18px',
-              }}
-              type="button"
+              loading={reviewLoading}
             >
               {reviewLoading ? 'Reviewing spec…' : 'Review spec'}
-            </button>
+            </Button>
           </div>
 
-          {planError ? (
-            <p
-              style={{
-                background: '#fff5f5',
-                border: '1px solid #f5c6c6',
-                borderRadius: 12,
-                color: '#a61b1b',
-                margin: 0,
-                padding: 12,
-              }}
-            >
-              {planError}
-            </p>
-          ) : null}
+          {/* Plan error */}
+          {planError && (
+            <ErrorBlock message={planError} onRetry={() => void handleGeneratePlan()} />
+          )}
 
-          {planMarkdown ? (
+          {/* Generated plan */}
+          {planMarkdown && (
             <section>
-              <h4 style={{ margin: '0 0 10px' }}>Generated plan</h4>
-              <MarkdownBlock content={planMarkdown} minHeight={180} />
+              <h4 className="font-semibold mb-2.5 text-sm">Generated plan</h4>
+              <div className="border border-border-light rounded-xl p-4 bg-neutral min-h-[180px]">
+                <Markdown content={planMarkdown} />
+              </div>
             </section>
-          ) : null}
+          )}
 
-          {reviewError ? (
-            <p
-              style={{
-                background: '#fff5f5',
-                border: '1px solid #f5c6c6',
-                borderRadius: 12,
-                color: '#a61b1b',
-                margin: 0,
-                padding: 12,
-              }}
-            >
-              {reviewError}
-            </p>
-          ) : null}
+          {/* Review error */}
+          {reviewError && (
+            <ErrorBlock message={reviewError} onRetry={() => void handleReviewSpec()} />
+          )}
 
-          {review ? <ReviewPanel review={review} /> : null}
+          {/* Review panel */}
+          {review && <ReviewPanel review={review} />}
         </section>
       )}
     </section>

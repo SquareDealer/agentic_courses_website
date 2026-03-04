@@ -75,3 +75,124 @@ export type LatestSubmissionResponse = {
     createdAt: string;
   };
 };
+
+/* ── Auth / User ────────────────────────────────────── */
+
+export type User = {
+  id: string;
+  email: string;
+  role: 'USER' | 'ADMIN';
+};
+
+/* ── Courses (public) ───────────────────────────────── */
+
+export type CourseSummary = {
+  id: string;
+  title: string;
+  description: string;
+  demoModuleId: string | null;
+};
+
+export type ModuleSummary = {
+  id: string;
+  title: string;
+  order: number;
+};
+
+export type CourseDetail = {
+  id: string;
+  title: string;
+  description: string;
+  demoModuleId: string | null;
+  modules: ModuleSummary[];
+};
+
+/* ── Admin ──────────────────────────────────────────── */
+
+export type AdminCourse = {
+  id: string;
+  title: string;
+  description: string;
+  isPublished: boolean;
+  demoModuleId: string | null;
+  createdAt: string;
+};
+
+export type AdminModule = {
+  id: string;
+  courseId: string;
+  title: string;
+  order: number;
+  contentMarkdown: string;
+  finalTaskId: string | null;
+  createdAt: string;
+};
+
+export type AdminTask = {
+  id: string;
+  moduleId: string;
+  title: string;
+  taskType: string;
+  promptMarkdown: string;
+  rubricMarkdown: string;
+  createdAt: string;
+};
+
+export type CourseAccess = {
+  id: string;
+  userId: string;
+  courseId: string;
+  accessType: 'DEMO' | 'FULL';
+  grantedByUserId: string;
+  createdAt: string;
+};
+
+/* ── Admin DTOs ─────────────────────────────────────── */
+
+export type CreateCourseDto = {
+  title: string;
+  description: string;
+  isPublished?: boolean;
+  demoModuleId?: string | null;
+};
+
+export type UpdateCourseDto = {
+  title?: string;
+  description?: string;
+  isPublished?: boolean;
+  demoModuleId?: string | null;
+};
+
+export type CreateModuleDto = {
+  title: string;
+  order: number;
+  contentMarkdown: string;
+  finalTaskId?: string | null;
+};
+
+export type UpdateModuleDto = {
+  title?: string;
+  order?: number;
+  contentMarkdown?: string;
+  finalTaskId?: string | null;
+};
+
+export type CreateTaskDto = {
+  title: string;
+  taskType: 'SPEC_MD';
+  promptMarkdown: string;
+  rubricMarkdown: string;
+};
+
+export type UpdateTaskDto = {
+  title?: string;
+  taskType?: 'SPEC_MD';
+  promptMarkdown?: string;
+  rubricMarkdown?: string;
+};
+
+export type GrantCourseAccessDto = {
+  userId: string;
+  courseId: string;
+  accessType: 'DEMO' | 'FULL';
+};

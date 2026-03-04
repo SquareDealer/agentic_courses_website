@@ -12,6 +12,10 @@ Keep new backend features grouped by domain under `backend/src/<feature>/`. Curr
 
 Frontend currently uses a light structure: route definitions in `frontend/src/router.tsx`, API helpers in `frontend/src/lib/`, page-level screens in `frontend/src/pages/`, and shared response types in `frontend/src/types.ts`. Keep following that layout unless the UI grows enough to justify a broader component tree.
 
+## Design guidlines & frontend spec
+
+Design guidlines located at 'design-guidelines.md', frontend spec at 'frontend-spec.md' use theese
+
 ## Build, Test, and Development Commands
 
 Run commands from the repo root using `--prefix`:
