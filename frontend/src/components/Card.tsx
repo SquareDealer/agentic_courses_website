@@ -14,7 +14,7 @@ export default function Card({
   onClick,
 }: CardProps) {
   const interactiveStyles = interactive
-    ? 'hover:border-border-medium hover:shadow-sm cursor-pointer transition-all'
+    ? 'hover:border-border-medium hover:bg-surface-alt cursor-pointer transition-all'
     : '';
 
   return (
@@ -32,7 +32,7 @@ export default function Card({
             }
           : undefined
       }
-      className={`bg-surface border border-border-light rounded-lg p-4 shadow-subtle ${interactiveStyles} ${className}`}
+      className={`bg-surface border border-border-light rounded-xl p-4 shadow-subtle ${interactiveStyles} ${className}`}
     >
       {children}
     </div>

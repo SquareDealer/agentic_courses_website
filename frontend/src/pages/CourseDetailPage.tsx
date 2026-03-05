@@ -86,52 +86,68 @@ export default function CourseDetailPage() {
   }
 
   return (
-    <section className="max-w-3xl">
-      <h2 className="text-3xl font-semibold mb-3">{course.title}</h2>
-      <p className="text-text-secondary mb-8 leading-relaxed">
-        {course.description}
-      </p>
+    <section className="max-w-2xl">
+      {/* Back breadcrumb */}
+      <Link
+        to="/courses"
+        className="inline-flex items-center gap-1.5 text-xs text-text-tertiary hover:text-text-secondary transition-colors no-underline mb-6"
+      >
+        ← All courses
+      </Link>
 
-      {/* Demo CTA */}
+      {/* Course header */}
+      <div className="mb-8">
+        <h2 className="text-2xl font-semibold text-text-primary mb-3">{course.title}</h2>
+        <p className="text-sm text-text-secondary leading-relaxed">
+          {course.description}
+        </p>
+      </div>
+
+      {/* Sign-in CTA */}
       {!user && (
-        <div className="mb-8 p-4 bg-neutral rounded-lg border border-border-light">
-          <p className="text-sm text-text-secondary mb-3">
+        <div className="mb-8 flex items-center justify-between gap-4 rounded-xl border border-border-light bg-surface p-4">
+          <p className="text-sm text-text-secondary m-0">
             Sign in to start learning this course.
           </p>
-          <Button onClick={() => navigate('/auth')}>Sign In</Button>
+          <Button onClick={() => navigate('/auth')} className="shrink-0">Sign In</Button>
         </div>
       )}
 
+      {/* Demo CTA */}
       {user && course.demoModuleId && (
         <div className="mb-8">
           <Button onClick={() => void handleStartDemo()} loading={demoLoading}>
             Start Demo
           </Button>
           {demoError && (
-            <p className="text-sm text-error mt-2">{demoError}</p>
+            <p className="text-xs text-error mt-2">{demoError}</p>
           )}
         </div>
       )}
 
       {/* Modules list */}
-      <h3 className="text-xl font-semibold mb-4">
-        Modules ({course.modules.length})
-      </h3>
+      <div className="mb-3 flex items-center justify-between">
+        <h3 className="text-sm font-semibold text-text-primary">
+          Modules
+        </h3>
+        <span className="text-xs text-text-tertiary">{course.modules.length} total</span>
+      </div>
 
       {course.modules.length === 0 ? (
-        <p className="text-text-secondary">No modules available yet.</p>
+        <p className="text-sm text-text-tertiary">No modules available yet.</p>
       ) : (
-        <ol className="flex flex-col gap-2">
+        <ol className="flex flex-col gap-1.5">
           {course.modules.map((mod) => (
             <li key={mod.id}>
               <Link
                 to={user ? `/learn/${courseId}/${mod.id}` : '/auth'}
-                className="flex items-center gap-3 rounded-lg border border-border-light p-4 hover:border-border-medium hover:bg-neutral/50 transition-colors"
+                className="flex items-center gap-3 rounded-xl border border-border-light bg-surface p-4 hover:border-border-medium hover:bg-surface-alt transition-all no-underline group"
               >
-                <span className="flex items-center justify-center w-8 h-8 rounded-full bg-primary text-white text-sm font-semibold">
+                <span className="flex items-center justify-center w-7 h-7 rounded-lg bg-surface-alt border border-border-light text-xs font-semibold text-text-secondary group-hover:border-primary group-hover:text-primary transition-colors shrink-0">
                   {mod.order}
                 </span>
-                <span className="text-sm font-medium">{mod.title}</span>
+                <span className="text-sm font-medium text-text-primary flex-1">{mod.title}</span>
+                <span className="text-text-tertiary group-hover:text-primary transition-colors text-xs">→</span>
               </Link>
             </li>
           ))}

@@ -13,10 +13,10 @@ export default function ErrorBlock({
 }: ErrorBlockProps) {
   return (
     <div
-      className={`rounded-lg border border-red-200 bg-red-50 p-4 ${className}`}
+      className={`rounded-xl border border-error/30 bg-error/10 p-4 ${className}`}
       role="alert"
     >
-      <p className="text-sm text-error mb-0">{message}</p>
+      <p className="text-sm text-error/90 mb-0">{message}</p>
       {onRetry && (
         <Button
           variant="secondary"

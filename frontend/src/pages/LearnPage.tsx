@@ -43,36 +43,36 @@ function ReviewPanel(props: { review: ReviewRecord }) {
   const { review } = props;
 
   return (
-    <section className="rounded-xl border border-border-light bg-surface-alt p-5">
-      <div className="flex items-center gap-4 mb-4">
-        <div className="bg-gray-900 text-white rounded-2xl text-3xl font-bold min-w-[92px] py-3 px-3.5 text-center">
-          {review.scorePercent}%
+    <section className="rounded-xl border border-border-light bg-surface p-5">
+      <div className="flex items-start gap-4 mb-5">
+        <div className="flex items-center justify-center rounded-xl border border-border-light bg-surface-alt min-w-[72px] py-3 px-3 text-center">
+          <span className="text-2xl font-bold text-text-primary">{review.scorePercent}%</span>
         </div>
         <div>
-          <h3 className="text-lg font-semibold mb-1">Review</h3>
-          <p className="text-text-secondary text-sm m-0">{review.summary}</p>
+          <h3 className="text-sm font-semibold mb-1 text-text-primary">Review</h3>
+          <p className="text-text-secondary text-sm m-0 leading-relaxed">{review.summary}</p>
         </div>
       </div>
 
       <div className="grid gap-4">
         {/* Issues */}
         <section>
-          <h4 className="font-semibold mb-2">Issues</h4>
+          <h4 className="text-xs font-semibold text-text-tertiary uppercase tracking-wide mb-3">Issues</h4>
           {review.issues.length === 0 ? (
-            <p className="text-text-secondary text-sm">No major issues reported.</p>
+            <p className="text-text-tertiary text-sm">No major issues reported.</p>
           ) : (
-            <div className="grid gap-3">
+            <div className="grid gap-2">
               {review.issues.map((issue) => (
                 <article
                   key={`${issue.title}-${issue.detail}`}
-                  className="bg-surface border border-border-light rounded-lg p-3.5"
+                  className="bg-surface-alt border border-border-light rounded-xl p-4"
                 >
-                  <div className="flex items-center gap-2.5 mb-1.5">
-                    <strong className="text-sm">{issue.title}</strong>
+                  <div className="flex items-center gap-2.5 mb-2">
+                    <strong className="text-sm text-text-primary">{issue.title}</strong>
                     <SeverityBadge severity={issue.severity} />
                   </div>
-                  <p className="text-sm mb-2">{issue.detail}</p>
-                  <p className="text-sm text-text-secondary m-0">
+                  <p className="text-sm text-text-secondary mb-2">{issue.detail}</p>
+                  <p className="text-xs text-text-tertiary m-0">
                     Fix: {issue.howToFix}
                   </p>
                 </article>
@@ -83,19 +83,19 @@ function ReviewPanel(props: { review: ReviewRecord }) {
 
         {/* Ambiguities */}
         <section>
-          <h4 className="font-semibold mb-2">Ambiguities</h4>
+          <h4 className="text-xs font-semibold text-text-tertiary uppercase tracking-wide mb-3">Ambiguities</h4>
           {review.ambiguities.length === 0 ? (
-            <p className="text-text-secondary text-sm">No ambiguities reported.</p>
+            <p className="text-text-tertiary text-sm">No ambiguities reported.</p>
           ) : (
-            <div className="grid gap-3">
+            <div className="grid gap-2">
               {review.ambiguities.map((item) => (
                 <article
                   key={`${item.unclearPart}-${item.whyUnclear}`}
-                  className="bg-surface border border-border-light rounded-lg p-3.5"
+                  className="bg-surface-alt border border-border-light rounded-xl p-4"
                 >
-                  <strong className="text-sm">{item.unclearPart}</strong>
-                  <p className="text-sm my-1.5">{item.whyUnclear}</p>
-                  <ul className="text-sm m-0 pl-5">
+                  <strong className="text-sm text-text-primary">{item.unclearPart}</strong>
+                  <p className="text-sm text-text-secondary my-2">{item.whyUnclear}</p>
+                  <ul className="text-xs text-text-tertiary m-0 pl-4 space-y-1">
                     {item.questionsToAsk.map((question) => (
                       <li key={question}>{question}</li>
                     ))}
@@ -108,17 +108,17 @@ function ReviewPanel(props: { review: ReviewRecord }) {
 
         {/* Suggestions */}
         <section>
-          <h4 className="font-semibold mb-2">Suggestions</h4>
+          <h4 className="text-xs font-semibold text-text-tertiary uppercase tracking-wide mb-3">Suggestions</h4>
           {review.suggestions.length === 0 ? (
-            <p className="text-text-secondary text-sm">No suggestions reported.</p>
+            <p className="text-text-tertiary text-sm">No suggestions reported.</p>
           ) : (
-            <div className="grid gap-3">
+            <div className="grid gap-2">
               {review.suggestions.map((item) => (
                 <article
                   key={`${item.suggestion}-${item.rationale}`}
-                  className="bg-surface border border-border-light rounded-lg p-3.5"
+                  className="bg-surface-alt border border-border-light rounded-xl p-4"
                 >
-                  <strong className="text-sm">{item.suggestion}</strong>
+                  <strong className="text-sm text-text-primary">{item.suggestion}</strong>
                   <p className="text-sm text-text-secondary mt-1.5 mb-0">
                     {item.rationale}
                   </p>
@@ -287,12 +287,12 @@ export default function LearnPage() {
   return (
     <section className="grid gap-5">
       {/* Hero header */}
-      <header className="bg-gradient-to-br from-gray-900 to-blue-700 rounded-xl text-white p-6">
-        <p className="mb-2 text-sm opacity-80">
-          Course {courseId} &bull; Module {moduleRecord?.order}
+      <header className="rounded-xl border border-border-light bg-surface p-6">
+        <p className="mb-1.5 text-xs text-text-tertiary tracking-wide uppercase">
+          Module {moduleRecord?.order}
         </p>
-        <h2 className="text-3xl font-semibold mb-2">{moduleRecord?.title}</h2>
-        <p className="m-0 max-w-2xl opacity-90 text-sm">
+        <h2 className="text-xl font-semibold text-text-primary mb-2">{moduleRecord?.title}</h2>
+        <p className="m-0 max-w-2xl text-sm text-text-secondary">
           Draft the final task spec, generate a plan, and request a structured
           review without leaving the module.
         </p>
@@ -301,8 +301,8 @@ export default function LearnPage() {
       {/* Module content */}
       {moduleRecord && (
         <section>
-          <h3 className="font-semibold mb-2.5">Module content</h3>
-          <div className="border border-border-light rounded-xl p-4 bg-neutral">
+          <h3 className="text-xs font-semibold text-text-tertiary uppercase tracking-wide mb-3">Module content</h3>
+          <div className="border border-border-light rounded-xl p-5 bg-surface">
             <Markdown content={moduleRecord.contentMarkdown} />
           </div>
         </section>
@@ -310,20 +310,20 @@ export default function LearnPage() {
 
       {/* No final task */}
       {!taskRecord ? (
-        <section className="bg-red-50 border border-red-200 rounded-xl p-4">
-          <h3 className="font-semibold mb-2">Final task unavailable</h3>
+        <section className="border border-error/30 bg-error/10 rounded-xl p-4">
+          <h3 className="text-sm font-semibold mb-1 text-text-primary">Final task unavailable</h3>
           <p className="text-sm text-text-secondary m-0">
             This module does not have a configured final task yet.
           </p>
         </section>
       ) : (
         /* Task panel */
-        <section className="bg-surface border border-border-light rounded-xl grid gap-4 p-5">
+        <section className="bg-surface border border-border-light rounded-xl grid gap-5 p-5">
           <header>
-            <p className="text-xs font-bold tracking-widest text-warning uppercase mb-2">
+            <p className="text-xs font-semibold tracking-widest text-primary uppercase mb-2">
               Final task
             </p>
-            <h3 className="font-semibold mb-2">{taskRecord.title}</h3>
+            <h3 className="text-sm font-semibold mb-1.5 text-text-primary">{taskRecord.title}</h3>
             <p className="text-sm text-text-secondary m-0">
               Write your spec in Markdown, then generate a plan and request a review.
             </p>
@@ -331,28 +331,28 @@ export default function LearnPage() {
 
           {/* Task prompt */}
           <section>
-            <h4 className="font-semibold mb-2.5 text-sm">Task prompt</h4>
-            <div className="border border-border-light rounded-xl p-4 bg-neutral">
+            <h4 className="text-xs font-semibold text-text-tertiary uppercase tracking-wide mb-3">Task prompt</h4>
+            <div className="border border-border-light rounded-xl p-4 bg-surface-alt">
               <Markdown content={taskRecord.promptMarkdown} />
             </div>
           </section>
 
           {/* Spec textarea */}
-          <label className="grid gap-2.5">
-            <span className="text-sm font-semibold">Spec (.md)</span>
+          <label className="grid gap-2">
+            <span className="text-xs font-semibold text-text-tertiary uppercase tracking-wide">Spec (.md)</span>
             <textarea
               value={specMarkdown}
               onChange={(e) => setSpecMarkdown(e.target.value)}
               placeholder="Write your Markdown spec here"
               rows={14}
-              className="border border-border-medium rounded-lg font-mono text-sm leading-relaxed min-h-[280px] p-3.5 resize-y focus:border-primary focus:ring-1 focus:ring-primary focus:outline-none"
+              className="border border-border-light rounded-xl font-mono text-sm leading-relaxed min-h-[280px] p-4 resize-y bg-surface-alt text-text-primary placeholder:text-text-tertiary focus:border-primary focus:ring-1 focus:ring-primary focus:outline-none transition-colors"
             />
           </label>
 
           {/* Stale warning */}
           {needsRegeneration && (
-            <p className="bg-amber-50 border border-amber-300 rounded-lg text-amber-700 text-sm m-0 p-3">
-              Spec changed, regenerate plan/review.
+            <p className="border border-warning/30 bg-warning/10 rounded-lg text-warning text-xs m-0 p-3">
+              Spec changed — regenerate plan/review to reflect changes.
             </p>
           )}
 
@@ -383,8 +383,8 @@ export default function LearnPage() {
           {/* Generated plan */}
           {planMarkdown && (
             <section>
-              <h4 className="font-semibold mb-2.5 text-sm">Generated plan</h4>
-              <div className="border border-border-light rounded-xl p-4 bg-neutral min-h-[180px]">
+              <h4 className="text-xs font-semibold text-text-tertiary uppercase tracking-wide mb-3">Generated plan</h4>
+              <div className="border border-border-light rounded-xl p-5 bg-surface-alt min-h-[180px]">
                 <Markdown content={planMarkdown} />
               </div>
             </section>

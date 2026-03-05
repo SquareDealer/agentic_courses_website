@@ -33,13 +33,13 @@ export default function Modal({
     >
       {/* Overlay */}
       <div
-        className="absolute inset-0 bg-black/40"
+        className="absolute inset-0 bg-black/60"
         onClick={onClose}
         aria-hidden="true"
       />
 
       {/* Panel */}
-      <div className="relative z-10 w-full max-w-md rounded-lg bg-surface border border-border-light shadow-lg p-6 mx-4">
+      <div className="relative z-10 w-full max-w-md rounded-2xl bg-surface border border-border-light shadow-lg p-6 mx-4">
         <h3 className="text-lg font-semibold mb-4">{title}</h3>
 
         <div className="mb-6 text-sm text-text-secondary">{children}</div>

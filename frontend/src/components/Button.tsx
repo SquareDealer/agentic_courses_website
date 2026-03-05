@@ -9,14 +9,14 @@ type ButtonProps = ButtonHTMLAttributes<HTMLButtonElement> & {
 };
 
 const base =
-  'inline-flex items-center justify-center gap-2 rounded-md px-4 py-2.5 text-sm font-medium transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary';
+  'inline-flex items-center justify-center gap-2 rounded-lg px-4 py-2.5 text-sm font-medium transition-colors cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary';
 
 const variants: Record<Variant, string> = {
   primary: 'bg-primary text-white hover:bg-primary-hover active:bg-primary-active',
   secondary:
-    'bg-transparent border border-border-medium text-text-primary hover:bg-neutral active:bg-border-light',
-  ghost: 'bg-transparent text-primary hover:bg-neutral',
-  danger: 'bg-error text-white hover:bg-red-600 active:bg-red-700',
+    'bg-transparent border border-border-medium text-text-primary hover:bg-surface-alt active:bg-neutral',
+  ghost: 'bg-transparent text-text-secondary hover:bg-surface-alt hover:text-text-primary',
+  danger: 'bg-error/20 text-error border border-error/30 hover:bg-error/30',
 };
 
 export default function Button({

@@ -1,7 +1,6 @@
 import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 
-import Card from '../components/Card';
 import ErrorBlock from '../components/ErrorBlock';
 import LoadingSpinner from '../components/LoadingSpinner';
 import { getCourses } from '../lib/api';
@@ -49,33 +48,37 @@ export default function CoursesPage() {
 
   if (courses.length === 0) {
     return (
-      <div className="text-center py-20">
-        <h2 className="text-xl font-semibold mb-2">No courses yet</h2>
-        <p className="text-text-secondary">Check back soon for new courses.</p>
+      <div className="text-center py-24">
+        <div className="text-4xl mb-4 opacity-20">✦</div>
+        <h2 className="text-lg font-semibold mb-2 text-text-primary">No courses yet</h2>
+        <p className="text-sm text-text-tertiary">Check back soon for new courses.</p>
       </div>
     );
   }
 
   return (
     <section>
-      <h2 className="text-2xl font-semibold mb-6">Courses</h2>
+      <div className="mb-8">
+        <h2 className="text-2xl font-semibold text-text-primary mb-1">Courses</h2>
+        <p className="text-sm text-text-tertiary">{courses.length} course{courses.length !== 1 ? 's' : ''} available</p>
+      </div>
 
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
         {courses.map((course) => (
-          <Card
+          <button
             key={course.id}
-            interactive
+            type="button"
             onClick={() => navigate(`/courses/${course.id}`)}
-            className="flex flex-col gap-3"
+            className="text-left flex flex-col gap-3 rounded-xl border border-border-light bg-surface p-5 hover:border-border-medium hover:bg-surface-alt transition-all cursor-pointer shadow-subtle group"
           >
-            <h3 className="text-lg font-semibold">{course.title}</h3>
-            <p className="text-sm text-text-secondary line-clamp-3 flex-1">
+            <div className="flex items-start justify-between gap-2">
+              <h3 className="text-sm font-semibold text-text-primary leading-snug">{course.title}</h3>
+              <span className="text-text-tertiary group-hover:text-primary transition-colors text-xs mt-0.5 shrink-0">→</span>
+            </div>
+            <p className="text-xs text-text-tertiary line-clamp-3 flex-1 leading-relaxed">
               {course.description}
             </p>
-            <span className="text-sm text-primary font-medium">
-              View details →
-            </span>
-          </Card>
+          </button>
         ))}
       </div>
     </section>

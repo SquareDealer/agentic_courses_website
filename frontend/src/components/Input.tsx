@@ -19,18 +19,19 @@ export default function Input({
       {label && (
         <label
           htmlFor={inputId}
-          className="text-sm font-medium text-text-primary"
+          className="text-sm font-medium text-text-secondary"
         >
           {label}
         </label>
       )}
       <input
         id={inputId}
-        className={`rounded-md border px-3 py-2.5 text-sm bg-surface
+        className={`rounded-lg border px-3 py-2.5 text-sm bg-surface-alt text-text-primary
           placeholder:text-text-tertiary
           focus:border-primary focus:ring-1 focus:ring-primary focus:outline-none
-          disabled:bg-neutral disabled:opacity-60
-          ${error ? 'border-error' : 'border-border-medium'}
+          disabled:opacity-40 disabled:cursor-not-allowed
+          transition-colors
+          ${error ? 'border-error' : 'border-border-light'}
           ${className}`}
         {...rest}
       />
