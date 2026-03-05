@@ -1,5 +1,6 @@
 import type {
   AdminCourse,
+  AdminCourseDetail,
   AdminModule,
   AdminTask,
   CourseAccess,
@@ -159,6 +160,10 @@ export function getAdminCourses() {
   return requestJson<AdminCourse[]>('/admin/courses');
 }
 
+export function getAdminCourse(courseId: string) {
+  return requestJson<AdminCourseDetail>(`/admin/courses/${courseId}`);
+}
+
 export function createCourse(dto: CreateCourseDto) {
   return requestJson<AdminCourse>('/admin/courses', {
     method: 'POST',
@@ -178,6 +183,10 @@ export function deleteCourse(courseId: string) {
 }
 
 /* ── Admin: modules ─────────────────────────────────── */
+
+export function getAdminModule(moduleId: string) {
+  return requestJson<ModuleRecord>(`/admin/modules/${moduleId}`);
+}
 
 export function createModule(courseId: string, dto: CreateModuleDto) {
   return requestJson<AdminModule>(`/admin/courses/${courseId}/modules`, {

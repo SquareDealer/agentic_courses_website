@@ -19,8 +19,8 @@ export class SubmissionsService {
     private readonly rateLimitService: SubmissionRateLimitService,
   ) {}
 
-  async generatePlan(userId: string, submissionId: string, force = false) {
-    const submission = await this.getOwnedSubmission(userId, submissionId);
+  async generatePlan(userId: string, submissionId: string, force = false, role?: string) {
+    const submission = await this.getOwnedSubmission(userId, submissionId, role);
 
     if (submission.plannerOutput && !force) {
       return {
@@ -60,8 +60,8 @@ export class SubmissionsService {
     };
   }
 
-  async generateReview(userId: string, submissionId: string, force = false) {
-    const submission = await this.getOwnedSubmission(userId, submissionId);
+  async generateReview(userId: string, submissionId: string, force = false, role?: string) {
+    const submission = await this.getOwnedSubmission(userId, submissionId, role);
 
     if (submission.reviewerOutput && !force) {
       return {
@@ -116,7 +116,7 @@ export class SubmissionsService {
     };
   }
 
-  private async getOwnedSubmission(userId: string, submissionId: string) {
+  private async getOwnedSubmission(userId: string, submissionId: string, role?: string) {
     const submission = await this.prisma.taskSubmission.findFirst({
       where: {
         id: submissionId,
@@ -139,7 +139,7 @@ export class SubmissionsService {
       throw new NotFoundException('Submission not found');
     }
 
-    await this.accessService.assertTaskReadAccess(userId, submission.task.id);
+    await this.accessService.assertTaskReadAccess(userId, submission.task.id, role);
 
     return submission;
   }

@@ -10,7 +10,7 @@ import {
   createTask,
   deleteModule,
   deleteTask,
-  getModule,
+  getAdminModule,
   updateModule,
   updateTask,
 } from '../../lib/api';
@@ -60,7 +60,7 @@ export default function AdminModulePage() {
     setLoading(true);
     setError(null);
     try {
-      const data = await getModule(moduleId);
+      const data = await getAdminModule(moduleId);
       setMod(data);
       setTitle(data.title);
       setOrder(data.order);

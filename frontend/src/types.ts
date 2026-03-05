@@ -118,6 +118,18 @@ export type AdminCourse = {
   createdAt: string;
 };
 
+export type AdminModuleSummary = {
+  id: string;
+  title: string;
+  order: number;
+  finalTaskId: string | null;
+  createdAt: string;
+};
+
+export type AdminCourseDetail = AdminCourse & {
+  modules: AdminModuleSummary[];
+};
+
 export type AdminModule = {
   id: string;
   courseId: string;

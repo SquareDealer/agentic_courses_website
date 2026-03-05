@@ -1,6 +1,8 @@
 import { useEffect, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 
 import Badge from '../../components/Badge';
+import Button from '../../components/Button';
 import ErrorBlock from '../../components/ErrorBlock';
 import LoadingSpinner from '../../components/LoadingSpinner';
 import { getAdminUsers } from '../../lib/api';
@@ -10,6 +12,7 @@ export default function AdminUsersPage() {
   const [users, setUsers] = useState<User[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const navigate = useNavigate();
 
   async function load() {
     setLoading(true);
@@ -27,7 +30,21 @@ export default function AdminUsersPage() {
 
   return (
     <section>
-      <h2 className="text-2xl font-semibold mb-6">Admin — Users</h2>
+      <div className="flex items-center gap-3 mb-6">
+        <Button
+          variant="secondary"
+          onClick={() => {
+            if (window.history.length > 1) {
+              navigate(-1);
+            } else {
+              navigate('/admin');
+            }
+          }}
+        >
+          ← Back
+        </Button>
+        <h2 className="text-2xl font-semibold">Admin — Users</h2>
+      </div>
 
       {loading && (
         <div className="flex justify-center py-12">

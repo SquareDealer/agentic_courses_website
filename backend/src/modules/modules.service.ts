@@ -10,8 +10,8 @@ export class ModulesService {
     private readonly accessService: AccessService,
   ) {}
 
-  async getModuleById(userId: string, moduleId: string) {
-    await this.accessService.assertModuleReadAccess(userId, moduleId);
+  async getModuleById(userId: string, moduleId: string, role?: string) {
+    await this.accessService.assertModuleReadAccess(userId, moduleId, role);
 
     const moduleRecord = await this.prisma.module.findUnique({
       where: {

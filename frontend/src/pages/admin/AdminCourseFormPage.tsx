@@ -6,17 +6,16 @@ import Input from '../../components/Input';
 import LoadingSpinner from '../../components/LoadingSpinner';
 import Modal from '../../components/Modal';
 import {
+  ApiError,
   createCourse,
   createModule,
   deleteCourse,
   deleteModule,
-  getAdminCourses,
-  getCourse,
+  getAdminCourse,
   updateCourse,
 } from '../../lib/api';
 import type {
-  AdminCourse,
-  CourseDetail,
+  AdminCourseDetail,
   CreateCourseDto,
   CreateModuleDto,
   UpdateCourseDto,
@@ -30,6 +29,7 @@ export default function AdminCourseFormPage() {
   const [loading, setLoading] = useState(!isNew);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [titleError, setTitleError] = useState<string | null>(null);
   const [success, setSuccess] = useState<string | null>(null);
 
   // Form fields
@@ -39,7 +39,7 @@ export default function AdminCourseFormPage() {
   const [demoModuleId, setDemoModuleId] = useState('');
 
   // Course detail (for editing — contains modules)
-  const [course, setCourse] = useState<CourseDetail | null>(null);
+  const [course, setCourse] = useState<AdminCourseDetail | null>(null);
 
   // Module creation
   const [showModuleForm, setShowModuleForm] = useState(false);
@@ -60,17 +60,13 @@ export default function AdminCourseFormPage() {
     async function load() {
       setLoading(true);
       try {
-        // Use admin courses list to get full data including isPublished
-        const adminCourses = await getAdminCourses();
-        const adminCourse = adminCourses.find((c: AdminCourse) => c.id === courseId);
-
-        const detail = await getCourse(courseId!);
+        const detail = await getAdminCourse(courseId!);
 
         if (!cancelled) {
           setCourse(detail);
           setTitle(detail.title);
           setDescription(detail.description);
-          setIsPublished(adminCourse?.isPublished ?? false);
+          setIsPublished(detail.isPublished);
           setDemoModuleId(detail.demoModuleId ?? '');
         }
       } catch (err) {
@@ -89,6 +85,7 @@ export default function AdminCourseFormPage() {
     e.preventDefault();
     setSaving(true);
     setError(null);
+    setTitleError(null);
     setSuccess(null);
 
     try {
@@ -112,7 +109,11 @@ export default function AdminCourseFormPage() {
         setSuccess('Course updated successfully.');
       }
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Save failed');
+      if (err instanceof ApiError && err.status === 409 && err.message.toLowerCase().includes('title')) {
+        setTitleError(err.message);
+      } else {
+        setError(err instanceof Error ? err.message : 'Save failed');
+      }
     } finally {
       setSaving(false);
     }
@@ -133,7 +134,7 @@ export default function AdminCourseFormPage() {
       await createModule(courseId, dto);
 
       // Refresh course detail
-      const detail = await getCourse(courseId);
+      const detail = await getAdminCourse(courseId);
       setCourse(detail);
 
       setShowModuleForm(false);
@@ -152,7 +153,7 @@ export default function AdminCourseFormPage() {
     setDeletingModule(true);
     try {
       await deleteModule(deleteModuleId);
-      const detail = await getCourse(courseId);
+      const detail = await getAdminCourse(courseId);
       setCourse(detail);
       setDeleteModuleId(null);
     } catch (err) {
@@ -190,9 +191,10 @@ export default function AdminCourseFormPage() {
         <Input
           label="Title"
           value={title}
-          onChange={(e) => setTitle(e.target.value)}
+          onChange={(e) => { setTitle(e.target.value); setTitleError(null); }}
           placeholder="Course title"
           required
+          error={titleError ?? undefined}
         />
 
         <div className="flex flex-col gap-1.5">
@@ -294,12 +296,27 @@ export default function AdminCourseFormPage() {
                   <span className="flex items-center justify-center w-7 h-7 rounded-full bg-neutral text-xs font-semibold text-text-secondary">
                     {mod.order}
                   </span>
-                  <Link
-                    to={`/admin/courses/${courseId}/modules/${mod.id}`}
-                    className="text-sm font-medium text-primary hover:underline"
-                  >
-                    {mod.title}
-                  </Link>
+                  <div className="flex flex-col gap-0.5">
+                    <Link
+                      to={`/admin/courses/${courseId}/modules/${mod.id}`}
+                      className="text-sm font-medium text-primary hover:underline"
+                    >
+                      {mod.title}
+                    </Link>
+                    <div className="flex items-center gap-1.5">
+                      <span className="text-xs text-text-tertiary font-mono select-all">
+                        {mod.id}
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => void navigator.clipboard.writeText(mod.id)}
+                        className="text-xs text-text-tertiary hover:text-primary bg-transparent border-none cursor-pointer p-0"
+                        title="Copy UUID"
+                      >
+                        copy
+                      </button>
+                    </div>
+                  </div>
                 </div>
                 <div className="flex gap-2">
                   <Button

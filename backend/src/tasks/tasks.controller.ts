@@ -24,7 +24,7 @@ export class TasksController {
     @Param('taskId', new ParseUUIDPipe()) taskId: string,
     @CurrentUser() user: AuthUser,
   ) {
-    return this.tasksService.getTaskById(user.id, taskId);
+    return this.tasksService.getTaskById(user.id, taskId, user.role);
   }
 
   @Post(':taskId/submit')
@@ -33,7 +33,7 @@ export class TasksController {
     @CurrentUser() user: AuthUser,
     @Body() input: SubmitTaskDto,
   ) {
-    return this.tasksService.submitTask(user.id, taskId, input);
+    return this.tasksService.submitTask(user.id, taskId, input, user.role);
   }
 
   @Get(':taskId/submissions/latest')
@@ -41,6 +41,6 @@ export class TasksController {
     @Param('taskId', new ParseUUIDPipe()) taskId: string,
     @CurrentUser() user: AuthUser,
   ) {
-    return this.tasksService.getLatestSubmission(user.id, taskId);
+    return this.tasksService.getLatestSubmission(user.id, taskId, user.role);
   }
 }

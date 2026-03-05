@@ -21,6 +21,6 @@ export class ModulesController {
     @Param('moduleId', new ParseUUIDPipe()) moduleId: string,
     @CurrentUser() user: AuthUser,
   ) {
-    return this.modulesService.getModuleById(user.id, moduleId);
+    return this.modulesService.getModuleById(user.id, moduleId, user.role);
   }
 }

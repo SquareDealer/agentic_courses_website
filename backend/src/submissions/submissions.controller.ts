@@ -29,6 +29,7 @@ export class SubmissionsController {
       user.id,
       submissionId,
       force === 'true',
+      user.role,
     );
   }
 
@@ -43,6 +44,7 @@ export class SubmissionsController {
       user.id,
       submissionId,
       force === 'true',
+      user.role,
     );
   }
 }

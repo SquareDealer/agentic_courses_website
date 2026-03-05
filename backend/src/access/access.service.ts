@@ -7,7 +7,11 @@ import { PrismaService } from '../prisma/prisma.service';
 export class AccessService {
   constructor(private readonly prisma: PrismaService) {}
 
-  async assertModuleReadAccess(userId: string, moduleId: string) {
+  async assertModuleReadAccess(
+    userId: string,
+    moduleId: string,
+    role?: string,
+  ) {
     const moduleRecord = await this.prisma.module.findUnique({
       where: {
         id: moduleId,
@@ -25,6 +29,14 @@ export class AccessService {
 
     if (!moduleRecord) {
       throw new NotFoundException('Module not found');
+    }
+
+    // Admins bypass course-access restrictions and can read any module.
+    if (role === 'ADMIN') {
+      return {
+        courseId: moduleRecord.courseId,
+        accessType: AccessType.FULL,
+      };
     }
 
     const courseAccess = await this.prisma.courseAccess.findUnique({
@@ -56,7 +68,7 @@ export class AccessService {
     };
   }
 
-  async assertTaskReadAccess(userId: string, taskId: string) {
+  async assertTaskReadAccess(userId: string, taskId: string, role?: string) {
     const taskRecord = await this.prisma.task.findUnique({
       where: {
         id: taskId,
@@ -71,7 +83,7 @@ export class AccessService {
       throw new NotFoundException('Task not found');
     }
 
-    await this.assertModuleReadAccess(userId, taskRecord.moduleId);
+    await this.assertModuleReadAccess(userId, taskRecord.moduleId, role);
 
     return {
       moduleId: taskRecord.moduleId,

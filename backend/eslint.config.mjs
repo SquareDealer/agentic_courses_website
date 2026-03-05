@@ -28,4 +28,12 @@ export default [
       '@typescript-eslint/no-floating-promises': 'error',
     },
   },
+  {
+    files: ['test/**/*.ts', '**/*.spec.ts', '**/*.e2e-spec.ts'],
+    languageOptions: {
+      globals: {
+        ...globals.jest,
+      },
+    },
+  },
 ];

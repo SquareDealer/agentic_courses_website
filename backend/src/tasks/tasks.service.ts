@@ -13,8 +13,8 @@ export class TasksService {
     private readonly accessService: AccessService,
   ) {}
 
-  async getTaskById(userId: string, taskId: string) {
-    await this.accessService.assertTaskReadAccess(userId, taskId);
+  async getTaskById(userId: string, taskId: string, role?: string) {
+    await this.accessService.assertTaskReadAccess(userId, taskId, role);
 
     const task = await this.prisma.task.findUnique({
       where: {
@@ -37,8 +37,8 @@ export class TasksService {
     return task;
   }
 
-  async submitTask(userId: string, taskId: string, input: SubmitTaskDto) {
-    await this.accessService.assertTaskReadAccess(userId, taskId);
+  async submitTask(userId: string, taskId: string, input: SubmitTaskDto, role?: string) {
+    await this.accessService.assertTaskReadAccess(userId, taskId, role);
 
     const submission = await this.prisma.taskSubmission.create({
       data: {
@@ -56,8 +56,8 @@ export class TasksService {
     };
   }
 
-  async getLatestSubmission(userId: string, taskId: string) {
-    await this.accessService.assertTaskReadAccess(userId, taskId);
+  async getLatestSubmission(userId: string, taskId: string, role?: string) {
+    await this.accessService.assertTaskReadAccess(userId, taskId, role);
 
     const submission = await this.prisma.taskSubmission.findFirst({
       where: {
