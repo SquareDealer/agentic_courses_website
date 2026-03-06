@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { type MouseEvent, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useParams } from 'react-router-dom';
 
 import Badge from '../components/Badge';
@@ -29,6 +29,18 @@ import type {
 } from '../types';
 
 type LoadState = 'idle' | 'loading' | 'ready' | 'error';
+
+type TreeGraphNode = {
+  id: string;
+  label: string;
+  x: number;
+  y: number;
+};
+
+type TreeGraphEdge = {
+  fromId: string;
+  toId: string;
+};
 
 function SeverityBadge(props: { severity: 'low' | 'medium' | 'high' }) {
   const variant =
@@ -164,7 +176,14 @@ export default function LearnPage() {
     null,
   );
   const [knowledgeNodeById, setKnowledgeNodeById] = useState<Record<string, KnowledgeNode>>({});
+  const [hoverButtonVisible, setHoverButtonVisible] = useState(false);
+  const [hoveredWord, setHoveredWord] = useState('');
+  const [hoverButtonPosition, setHoverButtonPosition] = useState({ x: 0, y: 0 });
+  const [hoveredGraphNodeId, setHoveredGraphNodeId] = useState<string | null>(null);
   const moduleContentRef = useRef<HTMLDivElement | null>(null);
+  const hoverButtonRef = useRef<HTMLDivElement | null>(null);
+  const hoverWordTimerRef = useRef<number | null>(null);
+  const pendingHoveredWordRef = useRef<string>('');
 
   const moduleContentWithInlineImages = useMemo(() => {
     if (!moduleRecord) {
@@ -194,6 +213,8 @@ export default function LearnPage() {
     return knowledgeNodeById[activeKnowledgeNodeId] ?? null;
   }, [activeKnowledgeNodeId, knowledgeNodeById]);
 
+  const treeGraph = useMemo(() => buildTreeGraphLayout(deepDiveTree), [deepDiveTree]);
+
   function applyDeepDivePayload(payload: {
     node: KnowledgeNode;
     rootTree: KnowledgeNodeTreeItem[];
@@ -214,6 +235,31 @@ export default function LearnPage() {
     setDeepDiveTree([]);
     setActiveKnowledgeNodeId(null);
     setKnowledgeNodeById({});
+    setHoveredGraphNodeId(null);
+  }, []);
+
+  useEffect(() => {
+    return () => {
+      if (hoverWordTimerRef.current !== null) {
+        window.clearTimeout(hoverWordTimerRef.current);
+      }
+    };
+  }, []);
+
+  useEffect(() => {
+    function handleDocumentMouseDown(event: globalThis.MouseEvent) {
+      const target = event.target as Node | null;
+      if (!target) {
+        return;
+      }
+      if (hoverButtonRef.current?.contains(target)) {
+        return;
+      }
+      setHoverButtonVisible(false);
+    }
+
+    document.addEventListener('mousedown', handleDocumentMouseDown);
+    return () => document.removeEventListener('mousedown', handleDocumentMouseDown);
   }, []);
 
   useEffect(() => {
@@ -341,6 +387,133 @@ export default function LearnPage() {
     }
   }
 
+  function hideHoverButton() {
+    if (hoverWordTimerRef.current !== null) {
+      window.clearTimeout(hoverWordTimerRef.current);
+      hoverWordTimerRef.current = null;
+    }
+    pendingHoveredWordRef.current = '';
+    setHoverButtonVisible(false);
+  }
+
+  function getHoveredWordFromPoint(clientX: number, clientY: number): string | null {
+    let caretNode: Node | null = null;
+    let offset = 0;
+
+    const rangeGetter = (document as Document & {
+      caretRangeFromPoint?: (x: number, y: number) => Range | null;
+      caretPositionFromPoint?: (
+        x: number,
+        y: number,
+      ) => { offsetNode: Node; offset: number } | null;
+    }).caretRangeFromPoint;
+    const positionGetter = (document as Document & {
+      caretPositionFromPoint?: (
+        x: number,
+        y: number,
+      ) => { offsetNode: Node; offset: number } | null;
+    }).caretPositionFromPoint;
+
+    if (typeof rangeGetter === 'function') {
+      const range = rangeGetter(clientX, clientY);
+      if (range) {
+        caretNode = range.startContainer;
+        offset = range.startOffset;
+      }
+    } else if (typeof positionGetter === 'function') {
+      const caret = positionGetter(clientX, clientY);
+      if (caret) {
+        caretNode = caret.offsetNode;
+        offset = caret.offset;
+      }
+    }
+
+    if (!caretNode) {
+      return null;
+    }
+
+    let textNode: Node | null = null;
+    let localOffset = offset;
+
+    if (caretNode.nodeType === Node.TEXT_NODE) {
+      textNode = caretNode;
+    } else if (caretNode.nodeType === Node.ELEMENT_NODE) {
+      const element = caretNode as Element;
+      const children = element.childNodes;
+      const direct =
+        children[Math.max(0, Math.min(children.length - 1, offset))] ??
+        children[Math.max(0, Math.min(children.length - 1, offset - 1))] ??
+        null;
+
+      if (direct?.nodeType === Node.TEXT_NODE) {
+        textNode = direct;
+        localOffset = Math.min(offset, (direct.textContent ?? '').length);
+      } else if (direct?.nodeType === Node.ELEMENT_NODE) {
+        const walker = document.createTreeWalker(direct, NodeFilter.SHOW_TEXT);
+        textNode = walker.nextNode();
+        localOffset = 0;
+      } else {
+        const walker = document.createTreeWalker(element, NodeFilter.SHOW_TEXT);
+        textNode = walker.nextNode();
+        localOffset = 0;
+      }
+    }
+
+    if (!textNode || textNode.nodeType !== Node.TEXT_NODE) {
+      return null;
+    }
+
+    const text = textNode.textContent ?? '';
+    if (!text) {
+      return null;
+    }
+
+    const left = text.slice(0, Math.max(0, localOffset));
+    const right = text.slice(Math.max(0, localOffset));
+    const leftMatch = left.match(/[A-Za-zА-Яа-я0-9_-]+$/);
+    const rightMatch = right.match(/^[A-Za-zА-Яа-я0-9_-]+/);
+    const word = `${leftMatch?.[0] ?? ''}${rightMatch?.[0] ?? ''}`.trim();
+
+    if (word.length < 2 || word.length > 120) {
+      return null;
+    }
+
+    return word;
+  }
+
+  function handleModuleContentMouseMove(event: MouseEvent<HTMLDivElement>) {
+    const root = moduleContentRef.current;
+    if (!root) {
+      return;
+    }
+
+    const word = getHoveredWordFromPoint(event.clientX, event.clientY);
+    if (!word) {
+      hideHoverButton();
+      return;
+    }
+
+    setHoverButtonPosition({ x: event.clientX, y: event.clientY - 10 });
+    if (hoverButtonVisible && hoveredWord === word) {
+      return;
+    }
+
+    if (pendingHoveredWordRef.current === word) {
+      return;
+    }
+
+    if (hoverWordTimerRef.current !== null) {
+      window.clearTimeout(hoverWordTimerRef.current);
+    }
+
+    pendingHoveredWordRef.current = word;
+    hoverWordTimerRef.current = window.setTimeout(() => {
+      setSelectedModuleTerm(word);
+      setHoveredWord(word);
+      setHoverButtonVisible(true);
+    }, 650);
+  }
+
   function handleModuleContentMouseUp() {
     const root = moduleContentRef.current;
     if (!root) {
@@ -361,11 +534,18 @@ export default function LearnPage() {
     const selected = selection.toString().replace(/\s+/g, ' ').trim();
 
     if (!selected || selected.length > 200) {
-      setSelectedModuleTerm('');
       return;
     }
 
+    const range = selection.getRangeAt(0);
+    const rect = range.getBoundingClientRect();
+    setHoverButtonPosition({
+      x: Math.max(8, rect.left + rect.width / 2),
+      y: Math.max(8, rect.top - 8),
+    });
     setSelectedModuleTerm(selected);
+    setHoveredWord(selected);
+    setHoverButtonVisible(true);
   }
 
   async function handleOpenDeepDiveRoot() {
@@ -376,6 +556,7 @@ export default function LearnPage() {
       return;
     }
 
+    hideHoverButton();
     setIsDeepDiveOpen(true);
     setDeepDiveLoading(true);
     setDeepDiveError(null);
@@ -440,6 +621,14 @@ export default function LearnPage() {
     }
   }
 
+  function handleModuleContentMouseLeave(event: MouseEvent<HTMLDivElement>) {
+    const next = event.relatedTarget as Node | null;
+    if (next && hoverButtonRef.current?.contains(next)) {
+      return;
+    }
+    hideHoverButton();
+  }
+
   if (loadState === 'loading') {
     return (
       <div className="flex justify-center py-20">
@@ -453,8 +642,8 @@ export default function LearnPage() {
   }
 
   return (
-    <section className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_360px]">
-      <div className="grid gap-5">
+    <>
+      <section className="grid gap-5">
         <header className="rounded-xl border border-border-light bg-surface p-6">
           <p className="mb-1.5 text-xs text-text-tertiary tracking-wide uppercase">
             Module {moduleRecord?.order}
@@ -467,28 +656,21 @@ export default function LearnPage() {
         </header>
 
         {moduleRecord && (
-          <section>
-            <div className="flex flex-wrap items-center justify-between gap-3 mb-3">
+          <section className="relative">
+            <div className="flex items-center justify-between gap-3 mb-3">
               <h3 className="text-xs font-semibold text-text-tertiary uppercase tracking-wide">
                 Module content
               </h3>
-              {selectedModuleTerm && (
-                <div className="flex items-center gap-2">
-                  <span className="text-xs text-text-secondary truncate max-w-[220px]">
-                    "{selectedModuleTerm}"
-                  </span>
-                  <Button
-                    onClick={() => void handleOpenDeepDiveRoot()}
-                    loading={deepDiveLoading}
-                    disabled={deepDiveLoading}
-                  >
-                    Open Deep Dive
-                  </Button>
-                </div>
+              {!isDeepDiveOpen && (
+                <Button variant="secondary" onClick={() => setIsDeepDiveOpen(true)}>
+                  Deep Dive
+                </Button>
               )}
             </div>
             <div
               ref={moduleContentRef}
+              onMouseMove={handleModuleContentMouseMove}
+              onMouseLeave={handleModuleContentMouseLeave}
               onMouseUp={handleModuleContentMouseUp}
               className="border border-border-light rounded-xl p-5 bg-surface"
             >
@@ -580,101 +762,250 @@ export default function LearnPage() {
             {review && <ReviewPanel review={review} />}
           </section>
         )}
-      </div>
+      </section>
 
-      <aside className="border border-border-light rounded-xl bg-surface p-4 h-fit lg:sticky lg:top-4">
-        <div className="flex items-center justify-between mb-3">
-          <h3 className="text-sm font-semibold text-text-primary">Deep Dive</h3>
-          {isDeepDiveOpen && (
+      {hoverButtonVisible && selectedModuleTerm && (
+        <div
+          ref={hoverButtonRef}
+          className="fixed z-50 -translate-x-1/2 -translate-y-full"
+          style={{ left: hoverButtonPosition.x, top: hoverButtonPosition.y }}
+        >
+          <Button
+            className="shadow-xl"
+            loading={deepDiveLoading}
+            disabled={deepDiveLoading}
+            onClick={() => void handleOpenDeepDiveRoot()}
+            onMouseLeave={() => hideHoverButton()}
+          >
+            Deep Dive
+          </Button>
+        </div>
+      )}
+
+      <div
+        className={`fixed inset-0 z-40 bg-black/45 transition-opacity ${
+          isDeepDiveOpen ? 'opacity-100' : 'opacity-0 pointer-events-none'
+        }`}
+        onClick={() => setIsDeepDiveOpen(false)}
+      />
+
+      <aside
+        className={`fixed right-0 top-0 z-50 h-screen w-full max-w-[520px] border-l border-border-light bg-surface shadow-2xl transition-transform duration-300 ${
+          isDeepDiveOpen ? 'translate-x-0' : 'translate-x-full'
+        }`}
+      >
+        <div className="h-full overflow-y-auto p-4 grid gap-4 text-[#EFE6BD]">
+          <div className="flex items-center justify-between">
+            <h3 className="text-sm font-semibold text-[#EFE6BD]">Deep Dive</h3>
             <Button variant="ghost" onClick={() => setIsDeepDiveOpen(false)}>
               Close
             </Button>
+          </div>
+
+          {!selectedModuleTerm && !activeKnowledgeNode && (
+            <p className="text-sm text-[#EFE6BD]/70 m-0">
+              Наведите курсор на термин и задержитесь, затем нажмите Deep Dive.
+            </p>
           )}
-        </div>
 
-        {!isDeepDiveOpen ? (
-          <p className="text-sm text-text-secondary m-0">
-            Highlight a term in module content and open Deep Dive.
-          </p>
-        ) : (
-          <div className="grid gap-4">
-            {deepDiveLoading && (
-              <div className="flex justify-center py-4">
-                <LoadingSpinner size="sm" />
-              </div>
-            )}
+          {deepDiveLoading && (
+            <div className="flex justify-center py-3">
+              <LoadingSpinner size="sm" />
+            </div>
+          )}
 
-            {deepDiveError && <ErrorBlock message={deepDiveError} />}
+          {deepDiveError && <ErrorBlock message={deepDiveError} />}
 
-            <section className="border border-border-light rounded-lg p-2 bg-surface-alt max-h-[260px] overflow-y-auto">
-              {deepDiveTree.length === 0 ? (
-                <p className="text-xs text-text-tertiary m-2">Tree is empty.</p>
-              ) : (
-                <ul className="m-0 p-0 list-none grid gap-1">
-                  {deepDiveTree.map((item) => {
-                    const isActive = item.id === activeKnowledgeNodeId;
+          <section className="border border-border-light rounded-lg p-2 bg-surface-alt">
+            {deepDiveTree.length === 0 ? (
+              <p className="text-xs text-text-tertiary m-2">Tree is empty.</p>
+            ) : (
+              <div className="overflow-auto max-h-[360px]">
+                <svg width={treeGraph.width} height={treeGraph.height}>
+                  {treeGraph.edges.map((edge) => {
+                    const from = treeGraph.positionById.get(edge.fromId);
+                    const to = treeGraph.positionById.get(edge.toId);
+                    if (!from || !to) {
+                      return null;
+                    }
 
                     return (
-                      <li key={item.id}>
-                        <button
-                          type="button"
-                          onClick={() => void handleTreeNodeClick(item.id)}
-                          className={`w-full text-left text-xs rounded-md px-2 py-1.5 transition-colors ${
-                            isActive
-                              ? 'bg-primary text-white'
-                              : 'hover:bg-surface border border-transparent hover:border-border-light text-text-primary'
-                          }`}
-                          style={{ paddingLeft: `${item.depth * 14 + 8}px` }}
-                        >
-                          {item.label}
-                        </button>
-                      </li>
+                      <line
+                        key={`${edge.fromId}-${edge.toId}`}
+                        x1={from.x}
+                        y1={from.y}
+                        x2={to.x}
+                        y2={to.y}
+                        stroke="#8f8f86"
+                        strokeWidth={1.4}
+                        opacity={
+                          hoveredGraphNodeId &&
+                          edge.fromId !== hoveredGraphNodeId &&
+                          edge.toId !== hoveredGraphNodeId
+                            ? 0.2
+                            : 0.9
+                        }
+                      />
                     );
                   })}
-                </ul>
-              )}
-            </section>
 
-            {activeKnowledgeNode && (
-              <section className="grid gap-3">
-                <div>
-                  <h4 className="text-sm font-semibold text-text-primary mb-1">{activeKnowledgeNode.label}</h4>
-                  <p className="text-xs text-text-secondary m-0">{activeKnowledgeNode.shortDefinition}</p>
-                </div>
-
-                <p className="text-sm text-text-secondary whitespace-pre-wrap m-0">
-                  {activeKnowledgeNode.explanation}
-                </p>
-
-                {activeKnowledgeNode.whyItMatters && (
-                  <p className="text-xs text-text-tertiary m-0">
-                    Why it matters: {activeKnowledgeNode.whyItMatters}
-                  </p>
-                )}
-
-                <div className="grid gap-2">
-                  <p className="text-xs font-semibold text-text-tertiary uppercase tracking-wide m-0">
-                    Explorable terms
-                  </p>
-                  <div className="flex flex-wrap gap-2">
-                    {activeKnowledgeNode.explorableTerms.map((term) => (
-                      <button
-                        key={`${term.normalizedLabel}-${term.label}`}
-                        type="button"
-                        disabled={deepDiveLoading}
-                        onClick={() => void handleOpenChildTerm(term.label)}
-                        className="text-xs rounded-full border border-border-light px-2.5 py-1 bg-surface hover:bg-surface-alt transition-colors disabled:opacity-60"
+                  {treeGraph.nodes.map((node) => {
+                    const isActive = node.id === activeKnowledgeNodeId;
+                    const isHovered = node.id === hoveredGraphNodeId;
+                    const dimmed = Boolean(hoveredGraphNodeId && !isHovered);
+                    return (
+                      <g
+                        key={node.id}
+                        onClick={() => void handleTreeNodeClick(node.id)}
+                        onMouseEnter={() => setHoveredGraphNodeId(node.id)}
+                        onMouseLeave={() => setHoveredGraphNodeId(null)}
+                        className="cursor-pointer"
+                        opacity={dimmed ? 0.2 : 1}
                       >
-                        {term.label}
-                      </button>
-                    ))}
-                  </div>
-                </div>
-              </section>
+                        <circle
+                          cx={node.x}
+                          cy={node.y}
+                          r={isHovered ? 12 : 10}
+                          fill={isActive ? '#D39921' : '#5f5b45'}
+                          stroke={isActive ? '#EFE6BD' : '#8f8a6f'}
+                          strokeWidth={2}
+                        />
+                        <text
+                          x={node.x}
+                          y={node.y - 16}
+                          fontSize={12}
+                          textAnchor="middle"
+                          fill={isHovered ? '#EFE6BD' : '#b9b08a'}
+                        >
+                          {node.label}
+                        </text>
+                      </g>
+                    );
+                  })}
+                </svg>
+              </div>
             )}
-          </div>
-        )}
+          </section>
+
+          {activeKnowledgeNode && (
+            <section className="grid gap-3">
+              <div>
+                <h4 className="text-sm font-semibold text-[#EFE6BD] mb-1">{activeKnowledgeNode.label}</h4>
+                <p className="text-xs text-[#EFE6BD]/75 m-0">{activeKnowledgeNode.shortDefinition}</p>
+              </div>
+
+              <p className="text-sm text-[#EFE6BD]/85 whitespace-pre-wrap m-0">
+                {activeKnowledgeNode.explanation}
+              </p>
+
+              {activeKnowledgeNode.whyItMatters && (
+                <p className="text-xs text-[#EFE6BD]/70 m-0">
+                  Why it matters: {activeKnowledgeNode.whyItMatters}
+                </p>
+              )}
+
+              <div className="grid gap-2">
+                <p className="text-xs font-semibold text-[#EFE6BD]/80 uppercase tracking-wide m-0">
+                  Explorable terms
+                </p>
+                <div className="flex flex-wrap gap-2">
+                  {activeKnowledgeNode.explorableTerms.map((term) => (
+                    <button
+                      key={`${term.normalizedLabel}-${term.label}`}
+                      type="button"
+                      disabled={deepDiveLoading}
+                      onClick={() => void handleOpenChildTerm(term.label)}
+                      className="text-xs rounded-full border border-border-light px-2.5 py-1 bg-surface hover:bg-surface-alt transition-colors disabled:opacity-60"
+                    >
+                      {term.label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            </section>
+          )}
+        </div>
       </aside>
-    </section>
+    </>
   );
+}
+
+function buildTreeGraphLayout(tree: KnowledgeNodeTreeItem[]) {
+  const childrenByParentId = new Map<string | null, KnowledgeNodeTreeItem[]>();
+  const nodeById = new Map<string, KnowledgeNodeTreeItem>();
+  for (const node of tree) {
+    nodeById.set(node.id, node);
+    const bucket = childrenByParentId.get(node.parentNodeId) ?? [];
+    bucket.push(node);
+    childrenByParentId.set(node.parentNodeId, bucket);
+  }
+
+  for (const items of childrenByParentId.values()) {
+    items.sort((a, b) => a.label.localeCompare(b.label));
+  }
+
+  const graphNodes: TreeGraphNode[] = [];
+  const graphEdges: TreeGraphEdge[] = [];
+  const positionById = new Map<string, { x: number; y: number }>();
+  const columnWidth = 150;
+  const rowHeight = 110;
+  const marginX = 48;
+  const marginY = 34;
+
+  const nodesByDepth = new Map<number, KnowledgeNodeTreeItem[]>();
+  for (const node of tree) {
+    const bucket = nodesByDepth.get(node.depth) ?? [];
+    bucket.push(node);
+    nodesByDepth.set(node.depth, bucket);
+  }
+
+  for (const items of nodesByDepth.values()) {
+    items.sort((a, b) => {
+      if (a.parentNodeId === b.parentNodeId) {
+        return a.label.localeCompare(b.label);
+      }
+      return (a.parentNodeId ?? '').localeCompare(b.parentNodeId ?? '');
+    });
+  }
+
+  const maxPerRow = Math.max(
+    1,
+    ...Array.from(nodesByDepth.values()).map((items) => items.length),
+  );
+  const width = marginX * 2 + maxPerRow * columnWidth;
+  const maxDepth = Math.max(0, ...Array.from(nodesByDepth.keys()));
+  const height = marginY * 2 + (maxDepth + 1) * rowHeight;
+
+  const depthKeys = Array.from(nodesByDepth.keys()).sort((a, b) => a - b);
+  for (const depth of depthKeys) {
+    const level = nodesByDepth.get(depth) ?? [];
+    const levelWidth = Math.max(1, level.length) * columnWidth;
+    const startX = (width - levelWidth) / 2 + columnWidth / 2;
+
+    for (let i = 0; i < level.length; i += 1) {
+      const node = level[i]!;
+      const x = startX + i * columnWidth;
+      const y = marginY + depth * rowHeight;
+      graphNodes.push({ id: node.id, label: node.label, x, y });
+      positionById.set(node.id, { x, y });
+    }
+  }
+
+  for (const node of tree) {
+    if (!node.parentNodeId || !nodeById.has(node.parentNodeId)) {
+      continue;
+    }
+    graphEdges.push({
+      fromId: node.parentNodeId,
+      toId: node.id,
+    });
+  }
+
+  return {
+    nodes: graphNodes,
+    edges: graphEdges,
+    positionById,
+    width: Math.max(width, 340),
+    height: Math.max(height, 160),
+  };
 }
