@@ -31,7 +31,6 @@ export class SubmissionsService {
     this.rateLimitService.assertWithinLimit(userId, 'plan');
 
     const generated = await this.plannerService.generatePlan({
-      taskPromptMarkdown: submission.task.promptMarkdown,
       specMarkdown: submission.specMarkdown,
     });
 
@@ -126,7 +125,6 @@ export class SubmissionsService {
         task: {
           select: {
             id: true,
-            promptMarkdown: true,
             rubricMarkdown: true,
           },
         },

@@ -29,7 +29,7 @@ function Layout() {
           <div className="flex items-center gap-6">
             <h1 className="text-base font-semibold m-0">
               <Link to="/" className="flex items-center gap-2 text-text-primary no-underline">
-                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" className="text-primary" style={{ color: '#cc785c' }}>
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" className="text-primary" style={{ color: '#cc241d' }}>
                   <path d="M12 2L14.09 8.26L20.9 8.27L15.64 12.14L17.73 18.4L12 14.53L6.27 18.4L8.36 12.14L3.1 8.27L9.91 8.26L12 2Z" fill="currentColor"/>
                 </svg>
                 <span>Course Product</span>
