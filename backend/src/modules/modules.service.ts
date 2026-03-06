@@ -1,6 +1,7 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
 
 import { AccessService } from '../access/access.service';
+import { MediaService } from '../media/media.service';
 import { PrismaService } from '../prisma/prisma.service';
 
 @Injectable()
@@ -8,6 +9,7 @@ export class ModulesService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly accessService: AccessService,
+    private readonly mediaService: MediaService,
   ) {}
 
   async getModuleById(userId: string, moduleId: string, role?: string) {
@@ -41,6 +43,9 @@ export class ModulesService {
       throw new NotFoundException('Module not found');
     }
 
-    return moduleRecord;
+    return {
+      ...moduleRecord,
+      media: await this.mediaService.getResolvedModuleMedia(moduleId),
+    };
   }
 }

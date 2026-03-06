@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 
+import AdminMediaManager from '../../components/AdminMediaManager';
 import Button from '../../components/Button';
 import ErrorBlock from '../../components/ErrorBlock';
 import Input from '../../components/Input';
@@ -400,6 +401,26 @@ export default function AdminModulePage() {
           <p>Are you sure you want to delete this task?</p>
         </Modal>
       </section>
+
+      {moduleId ? (
+        <div className="mt-8">
+          <AdminMediaManager
+            targetType="MODULE"
+            targetId={moduleId}
+            title="Module Media"
+          />
+        </div>
+      ) : null}
+
+      {mod?.tasks.map((task) => (
+        <div key={`task-media-${task.id}`} className="mt-6">
+          <AdminMediaManager
+            targetType="TASK"
+            targetId={task.id}
+            title={`Task Media: ${task.title}`}
+          />
+        </div>
+      ))}
     </section>
   );
 }

@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 
+import AdminMediaManager from '../../components/AdminMediaManager';
 import Button from '../../components/Button';
 import Input from '../../components/Input';
 import LoadingSpinner from '../../components/LoadingSpinner';
@@ -402,6 +403,16 @@ export default function AdminCourseFormPage() {
           </Modal>
         </section>
       )}
+
+      {!isNew && courseId ? (
+        <div className="mt-8">
+          <AdminMediaManager
+            targetType="COURSE"
+            targetId={courseId}
+            title="Course Media"
+          />
+        </div>
+      ) : null}
     </section>
   );
 }

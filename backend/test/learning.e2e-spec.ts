@@ -127,6 +127,7 @@ describe('Learning (e2e)', () => {
       taskType: 'SPEC_MD',
       promptMarkdown: 'Prompt',
       rubricMarkdown: 'Rubric',
+      media: [],
     });
 
     await request(app.getHttpServer())

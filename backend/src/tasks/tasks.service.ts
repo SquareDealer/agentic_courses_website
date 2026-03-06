@@ -2,6 +2,7 @@ import { Injectable, NotFoundException } from '@nestjs/common';
 import type { ReviewerOutput } from '@prisma/client';
 
 import { AccessService } from '../access/access.service';
+import { MediaService } from '../media/media.service';
 import { PrismaService } from '../prisma/prisma.service';
 import type { ReviewResponseDto } from '../submissions/dto/review-response.dto';
 import type { SubmitTaskDto } from './dto/submit-task.dto';
@@ -11,6 +12,7 @@ export class TasksService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly accessService: AccessService,
+    private readonly mediaService: MediaService,
   ) {}
 
   async getTaskById(userId: string, taskId: string, role?: string) {
@@ -34,7 +36,10 @@ export class TasksService {
       throw new NotFoundException('Task not found');
     }
 
-    return task;
+    return {
+      ...task,
+      media: await this.mediaService.getResolvedTaskMedia(taskId),
+    };
   }
 
   async submitTask(userId: string, taskId: string, input: SubmitTaskDto, role?: string) {

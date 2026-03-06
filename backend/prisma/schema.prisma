@@ -21,6 +21,12 @@ enum AccessType {
   FULL
 }
 
+enum MediaKind {
+  IMAGE
+  VIDEO
+  FILE
+}
+
 model User {
   id                  String         @id @default(uuid()) @db.Uuid
   email               String         @unique
@@ -44,6 +50,7 @@ model Course {
   demoModule   Module?        @relation("CourseDemoModule", fields: [demoModuleId], references: [id], onDelete: SetNull)
   modules      Module[]       @relation("CourseModules")
   courseAccess CourseAccess[]
+  media        CourseMedia[]
 
   @@map("courses")
 }
@@ -60,6 +67,7 @@ model Module {
   demoForCourse   Course?  @relation("CourseDemoModule")
   finalTask       Task?    @relation("ModuleFinalTask", fields: [finalTaskId], references: [id], onDelete: SetNull)
   tasks           Task[]   @relation("ModuleTasks")
+  media           ModuleMedia[]
 
   @@index([courseId, order])
   @@map("modules")
@@ -76,6 +84,7 @@ model Task {
   module         Module    @relation("ModuleTasks", fields: [moduleId], references: [id], onDelete: Cascade)
   finalForModule Module?   @relation("ModuleFinalTask")
   submissions    TaskSubmission[]
+  media          TaskMedia[]
 
   @@index([moduleId])
   @@map("tasks")
@@ -141,4 +150,67 @@ model CourseAccess {
   @@unique([userId, courseId])
   @@index([courseId])
   @@map("course_access")
+}
+
+model CourseMedia {
+  id          String    @id @default(uuid()) @db.Uuid
+  courseId    String    @db.Uuid
+  kind        MediaKind
+  title       String
+  description String
+  storageKey  String
+  mimeType    String
+  fileSize    Int
+  width       Int?
+  height      Int?
+  durationSec Int?
+  order       Int
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+  course      Course    @relation(fields: [courseId], references: [id], onDelete: Cascade)
+
+  @@index([courseId, order])
+  @@map("course_media")
+}
+
+model ModuleMedia {
+  id          String    @id @default(uuid()) @db.Uuid
+  moduleId    String    @db.Uuid
+  kind        MediaKind
+  title       String
+  description String
+  storageKey  String
+  mimeType    String
+  fileSize    Int
+  width       Int?
+  height      Int?
+  durationSec Int?
+  order       Int
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+  module      Module    @relation(fields: [moduleId], references: [id], onDelete: Cascade)
+
+  @@index([moduleId, order])
+  @@map("module_media")
+}
+
+model TaskMedia {
+  id          String    @id @default(uuid()) @db.Uuid
+  taskId      String    @db.Uuid
+  kind        MediaKind
+  title       String
+  description String
+  storageKey  String
+  mimeType    String
+  fileSize    Int
+  width       Int?
+  height      Int?
+  durationSec Int?
+  order       Int
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+  task        Task      @relation(fields: [taskId], references: [id], onDelete: Cascade)
+
+  @@index([taskId, order])
+  @@map("task_media")
 }

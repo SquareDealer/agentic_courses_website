@@ -10,6 +10,7 @@ import { TasksModule } from './tasks/tasks.module';
 import { SubmissionsModule } from './submissions/submissions.module';
 import { AuthModule } from './auth/auth.module';
 import { PrismaModule } from './prisma/prisma.module';
+import { MediaModule } from './media/media.module';
 
 @Module({
   imports: [
@@ -21,6 +22,7 @@ import { PrismaModule } from './prisma/prisma.module';
     ModulesModule,
     TasksModule,
     SubmissionsModule,
+    MediaModule,
   ],
   controllers: [AppController],
   providers: [AppService],

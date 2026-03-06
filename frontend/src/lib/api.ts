@@ -3,6 +3,7 @@ import type {
   AdminCourseDetail,
   AdminModule,
   AdminTask,
+  ConfirmMediaDto,
   CourseAccess,
   CourseDetail,
   CourseSummary,
@@ -11,9 +12,13 @@ import type {
   CreateTaskDto,
   GrantCourseAccessDto,
   LatestSubmissionResponse,
+  MediaItem,
   ModuleRecord,
+  PreparedUpload,
+  PrepareUploadDto,
   ReviewRecord,
   TaskRecord,
+  UpdateMediaDto,
   UpdateCourseDto,
   UpdateModuleDto,
   UpdateTaskDto,
@@ -237,6 +242,110 @@ export function grantCourseAccess(dto: GrantCourseAccessDto) {
 
 export function revokeCourseAccess(userId: string, courseId: string) {
   return requestJson<void>(`/admin/course-access/${userId}/${courseId}`, {
+    method: 'DELETE',
+  });
+}
+
+/* ── Admin: media ───────────────────────────────────── */
+
+export function prepareMediaUpload(dto: PrepareUploadDto) {
+  return requestJson<PreparedUpload>('/admin/media/upload-url', {
+    method: 'POST',
+    body: JSON.stringify(dto),
+  });
+}
+
+export async function uploadFileToSignedUrl(uploadUrl: string, file: File) {
+  const response = await fetch(uploadUrl, {
+    method: 'PUT',
+    headers: {
+      'Content-Type': file.type,
+      'x-upsert': 'false',
+    },
+    body: file,
+  });
+
+  if (!response.ok) {
+    throw new ApiError(response.status, `Upload failed with status ${response.status}`);
+  }
+}
+
+export function listCourseMedia(courseId: string) {
+  return requestJson<MediaItem[]>(`/admin/courses/${courseId}/media`);
+}
+
+export function createCourseMedia(courseId: string, dto: ConfirmMediaDto) {
+  return requestJson<MediaItem>(`/admin/courses/${courseId}/media`, {
+    method: 'POST',
+    body: JSON.stringify(dto),
+  });
+}
+
+export function updateCourseMedia(
+  courseId: string,
+  mediaId: string,
+  dto: UpdateMediaDto,
+) {
+  return requestJson<MediaItem>(`/admin/courses/${courseId}/media/${mediaId}`, {
+    method: 'PATCH',
+    body: JSON.stringify(dto),
+  });
+}
+
+export function deleteCourseMedia(courseId: string, mediaId: string) {
+  return requestJson<void>(`/admin/courses/${courseId}/media/${mediaId}`, {
+    method: 'DELETE',
+  });
+}
+
+export function listModuleMedia(moduleId: string) {
+  return requestJson<MediaItem[]>(`/admin/modules/${moduleId}/media`);
+}
+
+export function createModuleMedia(moduleId: string, dto: ConfirmMediaDto) {
+  return requestJson<MediaItem>(`/admin/modules/${moduleId}/media`, {
+    method: 'POST',
+    body: JSON.stringify(dto),
+  });
+}
+
+export function updateModuleMedia(
+  moduleId: string,
+  mediaId: string,
+  dto: UpdateMediaDto,
+) {
+  return requestJson<MediaItem>(`/admin/modules/${moduleId}/media/${mediaId}`, {
+    method: 'PATCH',
+    body: JSON.stringify(dto),
+  });
+}
+
+export function deleteModuleMedia(moduleId: string, mediaId: string) {
+  return requestJson<void>(`/admin/modules/${moduleId}/media/${mediaId}`, {
+    method: 'DELETE',
+  });
+}
+
+export function listTaskMedia(taskId: string) {
+  return requestJson<MediaItem[]>(`/admin/tasks/${taskId}/media`);
+}
+
+export function createTaskMedia(taskId: string, dto: ConfirmMediaDto) {
+  return requestJson<MediaItem>(`/admin/tasks/${taskId}/media`, {
+    method: 'POST',
+    body: JSON.stringify(dto),
+  });
+}
+
+export function updateTaskMedia(taskId: string, mediaId: string, dto: UpdateMediaDto) {
+  return requestJson<MediaItem>(`/admin/tasks/${taskId}/media/${mediaId}`, {
+    method: 'PATCH',
+    body: JSON.stringify(dto),
+  });
+}
+
+export function deleteTaskMedia(taskId: string, mediaId: string) {
+  return requestJson<void>(`/admin/tasks/${taskId}/media/${mediaId}`, {
     method: 'DELETE',
   });
 }

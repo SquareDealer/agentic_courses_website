@@ -4,6 +4,22 @@ export type TaskSummary = {
   taskType: string;
 };
 
+export type MediaKind = 'IMAGE' | 'VIDEO' | 'FILE';
+
+export type MediaItem = {
+  id: string;
+  kind: MediaKind;
+  title: string;
+  description: string;
+  mimeType: string;
+  fileSize: number;
+  width: number | null;
+  height: number | null;
+  durationSec: number | null;
+  order: number;
+  url: string;
+};
+
 export type ModuleRecord = {
   id: string;
   courseId: string;
@@ -12,6 +28,7 @@ export type ModuleRecord = {
   contentMarkdown: string;
   finalTaskId: string | null;
   tasks: TaskSummary[];
+  media: MediaItem[];
 };
 
 export type TaskRecord = {
@@ -21,6 +38,7 @@ export type TaskRecord = {
   taskType: string;
   promptMarkdown: string;
   rubricMarkdown: string;
+  media: MediaItem[];
 };
 
 export type ReviewIssue = {
@@ -91,6 +109,7 @@ export type CourseSummary = {
   title: string;
   description: string;
   demoModuleId: string | null;
+  media: MediaItem[];
 };
 
 export type ModuleSummary = {
@@ -105,6 +124,7 @@ export type CourseDetail = {
   description: string;
   demoModuleId: string | null;
   modules: ModuleSummary[];
+  media: MediaItem[];
 };
 
 /* ── Admin ──────────────────────────────────────────── */
@@ -207,4 +227,38 @@ export type GrantCourseAccessDto = {
   userId: string;
   courseId: string;
   accessType: 'DEMO' | 'FULL';
+};
+
+export type PrepareUploadDto = {
+  kind: MediaKind;
+  filename: string;
+  mimeType: string;
+  fileSize: number;
+  targetType: 'COURSE' | 'MODULE' | 'TASK';
+  targetId: string;
+};
+
+export type PreparedUpload = {
+  bucket: string;
+  storageKey: string;
+  uploadUrl: string;
+};
+
+export type ConfirmMediaDto = {
+  kind: MediaKind;
+  storageKey: string;
+  title: string;
+  description?: string;
+  mimeType: string;
+  fileSize: number;
+  width?: number;
+  height?: number;
+  durationSec?: number;
+  order?: number;
+};
+
+export type UpdateMediaDto = {
+  title?: string;
+  description?: string;
+  order?: number;
 };

@@ -4,6 +4,7 @@ import { Link, useNavigate, useParams } from 'react-router-dom';
 import Button from '../components/Button';
 import ErrorBlock from '../components/ErrorBlock';
 import LoadingSpinner from '../components/LoadingSpinner';
+import MediaList from '../components/MediaList';
 import { ApiError, getCourse, startDemo } from '../lib/api';
 import { useAuthStore } from '../stores/auth-store';
 import type { CourseDetail } from '../types';
@@ -101,6 +102,10 @@ export default function CourseDetailPage() {
         <p className="text-sm text-text-secondary leading-relaxed">
           {course.description}
         </p>
+      </div>
+
+      <div className="mb-8">
+        <MediaList title="Course media" items={course.media} compact />
       </div>
 
       {/* Sign-in CTA */}

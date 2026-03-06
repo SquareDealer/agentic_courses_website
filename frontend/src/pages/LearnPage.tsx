@@ -6,6 +6,7 @@ import Button from '../components/Button';
 import ErrorBlock from '../components/ErrorBlock';
 import LoadingSpinner from '../components/LoadingSpinner';
 import Markdown from '../components/Markdown';
+import MediaList from '../components/MediaList';
 import {
   ApiError,
   generatePlan,
@@ -308,6 +309,8 @@ export default function LearnPage() {
         </section>
       )}
 
+      {moduleRecord ? <MediaList title="Module media" items={moduleRecord.media} /> : null}
+
       {/* No final task */}
       {!taskRecord ? (
         <section className="border border-error/30 bg-error/10 rounded-xl p-4">
@@ -336,6 +339,8 @@ export default function LearnPage() {
               <Markdown content={taskRecord.promptMarkdown} />
             </div>
           </section>
+
+          <MediaList title="Task media" items={taskRecord.media} />
 
           {/* Spec textarea */}
           <label className="grid gap-2">
