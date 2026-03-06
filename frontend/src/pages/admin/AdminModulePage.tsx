@@ -211,6 +211,9 @@ export default function AdminModulePage() {
           <label className="text-sm font-medium" htmlFor="content-md">
             Content (Markdown)
           </label>
+          <p className="text-xs text-text-tertiary m-0">
+            Для вставки картинки из module media используйте формат: [[image title]]
+          </p>
           <textarea
             id="content-md"
             value={contentMarkdown}

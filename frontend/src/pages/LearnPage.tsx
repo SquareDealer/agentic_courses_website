@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useParams } from 'react-router-dom';
 
 import Badge from '../components/Badge';
@@ -150,6 +150,26 @@ export default function LearnPage() {
   const [reviewLoading, setReviewLoading] = useState(false);
   const [planError, setPlanError] = useState<string | null>(null);
   const [reviewError, setReviewError] = useState<string | null>(null);
+
+  const moduleContentWithInlineImages = useMemo(() => {
+    if (!moduleRecord) {
+      return '';
+    }
+
+    const moduleImages = moduleRecord.media.filter((item) => item.kind === 'IMAGE');
+    if (!moduleImages.length) {
+      return moduleRecord.contentMarkdown;
+    }
+
+    let resolved = moduleRecord.contentMarkdown;
+    for (const image of moduleImages) {
+      const escapedTitle = image.title.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+      const pattern = new RegExp(`\\[\\[\\s*${escapedTitle}\\s*\\]\\]`, 'gi');
+      resolved = resolved.replace(pattern, `![${image.title}](${image.url})`);
+    }
+
+    return resolved;
+  }, [moduleRecord]);
 
   useEffect(() => {
     if (!courseId || !moduleId) {
@@ -304,12 +324,10 @@ export default function LearnPage() {
         <section>
           <h3 className="text-xs font-semibold text-text-tertiary uppercase tracking-wide mb-3">Module content</h3>
           <div className="border border-border-light rounded-xl p-5 bg-surface">
-            <Markdown content={moduleRecord.contentMarkdown} />
+            <Markdown content={moduleContentWithInlineImages} />
           </div>
         </section>
       )}
-
-      {moduleRecord ? <MediaList title="Module media" items={moduleRecord.media} /> : null}
 
       {/* No final task */}
       {!taskRecord ? (
