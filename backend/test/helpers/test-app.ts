@@ -8,6 +8,7 @@ import cookieParser from 'cookie-parser';
 import { AppModule } from '../../src/app.module';
 import { AUTH_COOKIE_NAME } from '../../src/auth/auth.constants';
 import type { AuthUser } from '../../src/auth/types/auth-user.type';
+import { LlmService } from '../../src/llm/llm.service';
 import { PrismaService } from '../../src/prisma/prisma.service';
 
 export type PrismaMock = {
@@ -35,6 +36,18 @@ export type PrismaMock = {
     create: jest.Mock;
     update: jest.Mock;
     delete: jest.Mock;
+  };
+  taskSubmission: {
+    create: jest.Mock;
+    findFirst: jest.Mock;
+  };
+  plannerOutput: {
+    create: jest.Mock;
+    update: jest.Mock;
+  };
+  reviewerOutput: {
+    create: jest.Mock;
+    update: jest.Mock;
   };
   courseAccess: {
     findUnique: jest.Mock;
@@ -71,6 +84,18 @@ export function createPrismaMock() {
       update: jest.fn(),
       delete: jest.fn(),
     },
+    taskSubmission: {
+      create: jest.fn(),
+      findFirst: jest.fn(),
+    },
+    plannerOutput: {
+      create: jest.fn(),
+      update: jest.fn(),
+    },
+    reviewerOutput: {
+      create: jest.fn(),
+      update: jest.fn(),
+    },
     courseAccess: {
       findUnique: jest.fn(),
       create: jest.fn(),
@@ -82,15 +107,23 @@ export function createPrismaMock() {
 
 export async function createTestApp(
   prismaMock: PrismaMock,
+  overrides?: {
+    llmService?: Pick<LlmService, 'createChatCompletion'>;
+  },
 ): Promise<INestApplication> {
   process.env.JWT_SECRET = 'test-secret';
 
-  const moduleRef = await Test.createTestingModule({
+  const builder = Test.createTestingModule({
     imports: [AppModule],
   })
     .overrideProvider(PrismaService)
-    .useValue(prismaMock as unknown as PrismaService)
-    .compile();
+    .useValue(prismaMock as unknown as PrismaService);
+
+  if (overrides?.llmService) {
+    builder.overrideProvider(LlmService).useValue(overrides.llmService);
+  }
+
+  const moduleRef = await builder.compile();
 
   const app = moduleRef.createNestApplication();
   app.use(cookieParser());

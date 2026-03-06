@@ -41,6 +41,13 @@ export class AdminController {
     return this.adminService.listCourses();
   }
 
+  @Get('courses/:courseId')
+  async getCourseById(
+    @Param('courseId', new ParseUUIDPipe()) courseId: string,
+  ) {
+    return this.adminService.getCourseById(courseId);
+  }
+
   @Post('courses')
   async createCourse(@Body() input: CreateCourseDto) {
     return this.adminService.createCourse(input);
@@ -66,6 +73,13 @@ export class AdminController {
     @Body() input: CreateModuleDto,
   ) {
     return this.adminService.createModule(courseId, input);
+  }
+
+  @Get('modules/:moduleId')
+  async getModuleById(
+    @Param('moduleId', new ParseUUIDPipe()) moduleId: string,
+  ) {
+    return this.adminService.getModuleById(moduleId);
   }
 
   @Patch('modules/:moduleId')

@@ -82,7 +82,62 @@ export class AdminService {
     });
   }
 
+  async getCourseById(courseId: string) {
+    const course = await this.prisma.course.findUnique({
+      where: { id: courseId },
+      select: {
+        ...this.courseDetailSelect,
+        modules: {
+          orderBy: { order: 'asc' },
+          select: {
+            id: true,
+            title: true,
+            order: true,
+            finalTaskId: true,
+            createdAt: true,
+          },
+        },
+      },
+    });
+
+    if (!course) {
+      throw new NotFoundException('Course not found');
+    }
+
+    return course;
+  }
+
+  async getModuleById(moduleId: string) {
+    const moduleRecord = await this.prisma.module.findUnique({
+      where: { id: moduleId },
+      select: {
+        id: true,
+        courseId: true,
+        title: true,
+        order: true,
+        contentMarkdown: true,
+        finalTaskId: true,
+        createdAt: true,
+        tasks: {
+          orderBy: { createdAt: 'asc' },
+          select: {
+            id: true,
+            title: true,
+            taskType: true,
+          },
+        },
+      },
+    });
+
+    if (!moduleRecord) {
+      throw new NotFoundException('Module not found');
+    }
+
+    return moduleRecord;
+  }
+
   async createCourse(input: CreateCourseDto) {
+    await this.assertTitleUnique(input.title);
     await this.assertDemoModuleBelongsToCourse(input.demoModuleId, null);
 
     return this.prisma.course.create({
@@ -98,6 +153,9 @@ export class AdminService {
 
   async updateCourse(courseId: string, input: UpdateCourseDto) {
     await this.ensureCourseExists(courseId);
+    if (input.title !== undefined) {
+      await this.assertTitleUnique(input.title, courseId);
+    }
     await this.assertDemoModuleBelongsToCourse(input.demoModuleId, courseId);
 
     return this.prisma.course.update({
@@ -382,6 +440,21 @@ export class AdminService {
       throw new ConflictException(
         'A final task can only be assigned after the module exists',
       );
+    }
+  }
+
+  private async assertTitleUnique(title: string, excludeCourseId?: string) {
+    const normalized = title.trim().toLowerCase();
+    const existing = await this.prisma.course.findFirst({
+      where: {
+        title: { equals: normalized, mode: 'insensitive' },
+        ...(excludeCourseId ? { id: { not: excludeCourseId } } : {}),
+      },
+      select: { id: true },
+    });
+
+    if (existing) {
+      throw new ConflictException('A course with this title already exists');
     }
   }
 

@@ -33,6 +33,8 @@ describe('Admin (e2e)', () => {
       demoModuleId: null,
       createdAt: '2026-03-04T00:00:00.000Z',
     });
+    // assertTitleUnique: no existing course with this title
+    prisma.course.findFirst.mockResolvedValue(null);
     prisma.module.create.mockResolvedValue({
       id: '33333333-3333-4333-8333-333333333333',
       courseId: '22222222-2222-4222-8222-222222222222',
@@ -207,5 +209,137 @@ describe('Admin (e2e)', () => {
       )
       .set('Cookie', adminCookie)
       .expect(204);
+  });
+
+  it('bug #1: admin can GET and PATCH module on newly created course (no 403)', async () => {
+    const prisma = createPrismaMock();
+    const adminCookie = createAuthCookie({
+      id: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
+      email: 'admin@example.com',
+      role: Role.ADMIN,
+    });
+
+    const moduleData = {
+      id: '33333333-3333-4333-8333-333333333333',
+      courseId: '22222222-2222-4222-8222-222222222222',
+      title: 'Module One',
+      order: 1,
+      contentMarkdown: '# Module',
+      finalTaskId: null,
+      createdAt: '2026-03-05T00:00:00.000Z',
+      tasks: [],
+    };
+
+    // GET /admin/modules/:moduleId
+    prisma.module.findUnique.mockResolvedValueOnce(moduleData);
+    // PATCH /admin/modules/:moduleId — ensureModuleExists + update
+    prisma.module.findUnique.mockResolvedValueOnce({ id: moduleData.id });
+    prisma.module.update.mockResolvedValue({
+      ...moduleData,
+      title: 'Updated Module',
+    });
+
+    app = await createTestApp(prisma);
+
+    const getRes = await request(app.getHttpServer())
+      .get('/admin/modules/33333333-3333-4333-8333-333333333333')
+      .set('Cookie', adminCookie)
+      .expect(200);
+
+    expect(getRes.body.id).toBe('33333333-3333-4333-8333-333333333333');
+    expect(getRes.body.title).toBe('Module One');
+
+    const patchRes = await request(app.getHttpServer())
+      .patch('/admin/modules/33333333-3333-4333-8333-333333333333')
+      .set('Cookie', adminCookie)
+      .send({ title: 'Updated Module' })
+      .expect(200);
+
+    expect(patchRes.body.title).toBe('Updated Module');
+  });
+
+  it('bug #2/#3: admin can fetch course by id regardless of published status', async () => {
+    const prisma = createPrismaMock();
+    const adminCookie = createAuthCookie({
+      id: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
+      email: 'admin@example.com',
+      role: Role.ADMIN,
+    });
+
+    const unpublishedCourse = {
+      id: '22222222-2222-4222-8222-222222222222',
+      title: 'Draft Course',
+      description: 'A draft',
+      isPublished: false,
+      demoModuleId: null,
+      createdAt: '2026-03-05T00:00:00.000Z',
+      modules: [],
+    };
+
+    prisma.course.findUnique.mockResolvedValue(unpublishedCourse);
+
+    app = await createTestApp(prisma);
+
+    const res = await request(app.getHttpServer())
+      .get('/admin/courses/22222222-2222-4222-8222-222222222222')
+      .set('Cookie', adminCookie)
+      .expect(200);
+
+    expect(res.body.isPublished).toBe(false);
+    expect(res.body.title).toBe('Draft Course');
+  });
+
+  it('bug #3: admin can create a draft course (published=false)', async () => {
+    const prisma = createPrismaMock();
+    const adminCookie = createAuthCookie({
+      id: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
+      email: 'admin@example.com',
+      role: Role.ADMIN,
+    });
+
+    prisma.course.findFirst.mockResolvedValue(null); // no duplicate title
+    prisma.course.create.mockResolvedValue({
+      id: '22222222-2222-4222-8222-222222222222',
+      title: 'Draft Course',
+      description: 'A draft',
+      isPublished: false,
+      demoModuleId: null,
+      createdAt: '2026-03-05T00:00:00.000Z',
+    });
+
+    app = await createTestApp(prisma);
+
+    const res = await request(app.getHttpServer())
+      .post('/admin/courses')
+      .set('Cookie', adminCookie)
+      .send({ title: 'Draft Course', description: 'A draft', isPublished: false })
+      .expect(201);
+
+    expect(res.body.isPublished).toBe(false);
+    expect(res.body.id).toBe('22222222-2222-4222-8222-222222222222');
+  });
+
+  it('bug #4: creating course with duplicate title returns 409', async () => {
+    const prisma = createPrismaMock();
+    const adminCookie = createAuthCookie({
+      id: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
+      email: 'admin@example.com',
+      role: Role.ADMIN,
+    });
+
+    // Simulate existing course with the same title (case-insensitive match)
+    prisma.course.findFirst.mockResolvedValue({
+      id: '99999999-9999-4999-8999-999999999999',
+    });
+
+    app = await createTestApp(prisma);
+
+    const res = await request(app.getHttpServer())
+      .post('/admin/courses')
+      .set('Cookie', adminCookie)
+      .send({ title: 'Existing Course', description: 'Duplicate' })
+      .expect(409);
+
+    expect(res.body.message).toMatch(/title/i);
   });
 });
