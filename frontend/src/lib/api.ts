@@ -10,10 +10,13 @@ import type {
   CreateCourseDto,
   CreateModuleDto,
   CreateTaskDto,
+  DeepDiveSourceType,
   GrantCourseAccessDto,
+  GetKnowledgeNodeResponse,
   LatestSubmissionResponse,
   MediaItem,
   ModuleRecord,
+  OpenDeepDiveResponse,
   PreparedUpload,
   PrepareUploadDto,
   ReviewRecord,
@@ -348,4 +351,34 @@ export function deleteTaskMedia(taskId: string, mediaId: string) {
   return requestJson<void>(`/admin/tasks/${taskId}/media/${mediaId}`, {
     method: 'DELETE',
   });
+}
+
+/* ── Deep Dive ──────────────────────────────────────── */
+
+export function openDeepDiveRoot(input: {
+  term: string;
+  contextText: string;
+  sourceType: DeepDiveSourceType;
+  courseId: string;
+  moduleId: string;
+}) {
+  return requestJson<OpenDeepDiveResponse>('/deep-dive/open-root', {
+    method: 'POST',
+    body: JSON.stringify(input),
+  });
+}
+
+export function openDeepDiveChild(input: {
+  term: string;
+  parentNodeId: string;
+  contextText: string;
+}) {
+  return requestJson<OpenDeepDiveResponse>('/deep-dive/open-child', {
+    method: 'POST',
+    body: JSON.stringify(input),
+  });
+}
+
+export function getKnowledgeNode(nodeId: string) {
+  return requestJson<GetKnowledgeNodeResponse>(`/knowledge-node/${nodeId}`);
 }

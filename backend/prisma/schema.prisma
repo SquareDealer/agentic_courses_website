@@ -36,6 +36,7 @@ model User {
   courseAccesses      CourseAccess[] @relation("CourseAccessUser")
   grantedCourseAccess CourseAccess[] @relation("CourseAccessGrantedBy")
   taskSubmissions     TaskSubmission[]
+  knowledgeNodes      KnowledgeNode[]
 
   @@map("users")
 }
@@ -213,4 +214,29 @@ model TaskMedia {
 
   @@index([taskId, order])
   @@map("task_media")
+}
+
+model KnowledgeNode {
+  id              String          @id @default(uuid()) @db.Uuid
+  userId          String          @db.Uuid
+  label           String
+  normalizedLabel String
+  parentNodeId    String?         @db.Uuid
+  rootNodeId      String          @db.Uuid
+  depth           Int
+  shortDefinition String
+  explanation     String
+  whyItMatters    String?
+  explorableTerms Json?
+  createdAt       DateTime        @default(now())
+  updatedAt       DateTime        @updatedAt
+  user            User            @relation(fields: [userId], references: [id], onDelete: Cascade)
+  parentNode      KnowledgeNode?  @relation("KnowledgeNodeParent", fields: [parentNodeId], references: [id], onDelete: SetNull)
+  childNodes      KnowledgeNode[] @relation("KnowledgeNodeParent")
+  rootNode        KnowledgeNode   @relation("KnowledgeNodeRoot", fields: [rootNodeId], references: [id])
+  treeNodes       KnowledgeNode[] @relation("KnowledgeNodeRoot")
+
+  @@index([userId, rootNodeId])
+  @@index([rootNodeId, depth])
+  @@map("knowledge_nodes")
 }

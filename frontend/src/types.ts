@@ -94,6 +94,49 @@ export type LatestSubmissionResponse = {
   };
 };
 
+export type DeepDiveSourceType = 'MODULE_TERM' | 'REVIEW_TERM';
+
+export type ExplorableTerm = {
+  label: string;
+  normalizedLabel: string;
+  reason?: string;
+};
+
+export type KnowledgeNodeTreeItem = {
+  id: string;
+  label: string;
+  parentNodeId: string | null;
+  depth: number;
+  hasChildren: boolean;
+  isActive?: boolean;
+};
+
+export type KnowledgeNode = {
+  id: string;
+  label: string;
+  normalizedLabel: string;
+  parentNodeId: string | null;
+  rootNodeId: string;
+  depth: number;
+  shortDefinition: string;
+  explanation: string;
+  whyItMatters?: string;
+  explorableTerms: ExplorableTerm[];
+  createdAt: string;
+  updatedAt: string;
+};
+
+export type OpenDeepDiveResponse = {
+  action: 'CREATED_ROOT' | 'CREATED_CHILD' | 'REUSED_EXISTING_NODE';
+  node: KnowledgeNode;
+  rootTree: KnowledgeNodeTreeItem[];
+};
+
+export type GetKnowledgeNodeResponse = {
+  node: KnowledgeNode;
+  rootTree: KnowledgeNodeTreeItem[];
+};
+
 /* ── Auth / User ────────────────────────────────────── */
 
 export type User = {

@@ -11,6 +11,7 @@ import { SubmissionsModule } from './submissions/submissions.module';
 import { AuthModule } from './auth/auth.module';
 import { PrismaModule } from './prisma/prisma.module';
 import { MediaModule } from './media/media.module';
+import { DeepDiveModule } from './deep-dive/deep-dive.module';
 
 @Module({
   imports: [
@@ -23,6 +24,7 @@ import { MediaModule } from './media/media.module';
     TasksModule,
     SubmissionsModule,
     MediaModule,
+    DeepDiveModule,
   ],
   controllers: [AppController],
   providers: [AppService],
