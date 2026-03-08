@@ -180,8 +180,11 @@ export default function LearnPage() {
   const [hoveredWord, setHoveredWord] = useState('');
   const [hoverButtonPosition, setHoverButtonPosition] = useState({ x: 0, y: 0 });
   const [hoveredGraphNodeId, setHoveredGraphNodeId] = useState<string | null>(null);
+  const [hoverButtonSource, setHoverButtonSource] = useState<'module' | 'node'>('module');
+  const [hoverButtonParentNodeId, setHoverButtonParentNodeId] = useState<string | null>(null);
   const moduleContentRef = useRef<HTMLDivElement | null>(null);
   const hoverButtonRef = useRef<HTMLDivElement | null>(null);
+  const explanationContentRef = useRef<HTMLParagraphElement | null>(null);
   const hoverWordTimerRef = useRef<number | null>(null);
   const pendingHoveredWordRef = useRef<string>('');
 
@@ -394,6 +397,8 @@ export default function LearnPage() {
     }
     pendingHoveredWordRef.current = '';
     setHoverButtonVisible(false);
+    setHoverButtonParentNodeId(null);
+    setHoverButtonSource('module');
   }
 
   function getHoveredWordFromPoint(clientX: number, clientY: number): string | null {
@@ -510,6 +515,8 @@ export default function LearnPage() {
     hoverWordTimerRef.current = window.setTimeout(() => {
       setSelectedModuleTerm(word);
       setHoveredWord(word);
+      setHoverButtonSource('module');
+      setHoverButtonParentNodeId(null);
       setHoverButtonVisible(true);
     }, 650);
   }
@@ -526,8 +533,9 @@ export default function LearnPage() {
       return;
     }
 
-    const anchorNode = selection.anchorNode;
-    if (!anchorNode || !root.contains(anchorNode)) {
+    const range = selection.getRangeAt(0);
+    const commonNode = range.commonAncestorContainer;
+    if (!commonNode || !root.contains(commonNode)) {
       return;
     }
 
@@ -537,7 +545,6 @@ export default function LearnPage() {
       return;
     }
 
-    const range = selection.getRangeAt(0);
     const rect = range.getBoundingClientRect();
     setHoverButtonPosition({
       x: Math.max(8, rect.left + rect.width / 2),
@@ -545,7 +552,101 @@ export default function LearnPage() {
     });
     setSelectedModuleTerm(selected);
     setHoveredWord(selected);
+    setHoverButtonSource('module');
+    setHoverButtonParentNodeId(null);
     setHoverButtonVisible(true);
+  }
+
+  function handleExplanationMouseUp() {
+    if (!activeKnowledgeNode) {
+      return;
+    }
+
+    const root = explanationContentRef.current;
+    if (!root) {
+      return;
+    }
+
+    const selection = window.getSelection();
+    if (!selection || selection.rangeCount === 0) {
+      return;
+    }
+
+    const range = selection.getRangeAt(0);
+    const commonNode = range.commonAncestorContainer;
+    if (!commonNode || !root.contains(commonNode)) {
+      return;
+    }
+
+    const selected = selection.toString().replace(/\s+/g, ' ').trim();
+    if (!selected || selected.length > 200) {
+      return;
+    }
+
+    const rect = range.getBoundingClientRect();
+    setHoverButtonPosition({
+      x: Math.max(8, rect.left + rect.width / 2),
+      y: Math.max(8, rect.top - 8),
+    });
+    setSelectedModuleTerm(selected);
+    setHoveredWord(selected);
+    setHoverButtonSource('node');
+    setHoverButtonParentNodeId(activeKnowledgeNode.id);
+    setHoverButtonVisible(true);
+  }
+
+  function handleExplanationMouseMove(event: MouseEvent<HTMLParagraphElement>) {
+    const root = explanationContentRef.current;
+    if (!root || !activeKnowledgeNode) {
+      return;
+    }
+
+    const hoveredElement = document.elementFromPoint(event.clientX, event.clientY);
+    if (!hoveredElement || !root.contains(hoveredElement)) {
+      hideHoverButton();
+      return;
+    }
+
+    const word = getHoveredWordFromPoint(event.clientX, event.clientY);
+    if (!word) {
+      hideHoverButton();
+      return;
+    }
+
+    setHoverButtonPosition({ x: event.clientX, y: event.clientY - 10 });
+    if (
+      hoverButtonVisible &&
+      hoveredWord === word &&
+      hoverButtonSource === 'node' &&
+      hoverButtonParentNodeId === activeKnowledgeNode.id
+    ) {
+      return;
+    }
+
+    if (pendingHoveredWordRef.current === word) {
+      return;
+    }
+
+    if (hoverWordTimerRef.current !== null) {
+      window.clearTimeout(hoverWordTimerRef.current);
+    }
+
+    pendingHoveredWordRef.current = word;
+    hoverWordTimerRef.current = window.setTimeout(() => {
+      setSelectedModuleTerm(word);
+      setHoveredWord(word);
+      setHoverButtonSource('node');
+      setHoverButtonParentNodeId(activeKnowledgeNode.id);
+      setHoverButtonVisible(true);
+    }, 650);
+  }
+
+  function handleExplanationMouseLeave(event: MouseEvent<HTMLParagraphElement>) {
+    const next = event.relatedTarget as Node | null;
+    if (next && hoverButtonRef.current?.contains(next)) {
+      return;
+    }
+    hideHoverButton();
   }
 
   async function handleOpenDeepDiveRoot() {
@@ -599,6 +700,45 @@ export default function LearnPage() {
     } finally {
       setDeepDiveLoading(false);
     }
+  }
+
+  async function handleOpenDeepDiveFromFloatingButton() {
+    if (!selectedModuleTerm.trim()) {
+      return;
+    }
+
+    if (hoverButtonSource === 'node') {
+      const parentNodeId = hoverButtonParentNodeId ?? activeKnowledgeNodeId;
+      if (!parentNodeId) {
+        return;
+      }
+
+      const parentNode = knowledgeNodeById[parentNodeId];
+      const localContext = parentNode?.explanation?.trim() || '';
+      if (!localContext) {
+        return;
+      }
+
+      hideHoverButton();
+      setDeepDiveLoading(true);
+      setDeepDiveError(null);
+
+      try {
+        const response = await openDeepDiveChild({
+          term: selectedModuleTerm,
+          parentNodeId,
+          contextText: localContext,
+        });
+        applyDeepDivePayload(response);
+      } catch (error) {
+        setDeepDiveError(error instanceof Error ? error.message : 'Deep Dive child open failed');
+      } finally {
+        setDeepDiveLoading(false);
+      }
+      return;
+    }
+
+    await handleOpenDeepDiveRoot();
   }
 
   async function handleTreeNodeClick(nodeId: string) {
@@ -767,14 +907,14 @@ export default function LearnPage() {
       {hoverButtonVisible && selectedModuleTerm && (
         <div
           ref={hoverButtonRef}
-          className="fixed z-50 -translate-x-1/2 -translate-y-full"
+          className="fixed z-[80] -translate-x-1/2 -translate-y-full"
           style={{ left: hoverButtonPosition.x, top: hoverButtonPosition.y }}
         >
           <Button
             className="shadow-xl"
             loading={deepDiveLoading}
             disabled={deepDiveLoading}
-            onClick={() => void handleOpenDeepDiveRoot()}
+            onClick={() => void handleOpenDeepDiveFromFloatingButton()}
             onMouseLeave={() => hideHoverButton()}
           >
             Deep Dive
@@ -796,7 +936,7 @@ export default function LearnPage() {
       >
         <div className="h-full overflow-y-auto p-4 grid gap-4 text-[#EFE6BD]">
           <div className="flex items-center justify-between">
-            <h3 className="text-sm font-semibold text-[#EFE6BD]">Deep Dive</h3>
+            <h3 className="text-base font-bold text-[#EFE6BD] tracking-wide">Deep Dive</h3>
             <Button variant="ghost" onClick={() => setIsDeepDiveOpen(false)}>
               Close
             </Button>
@@ -852,30 +992,41 @@ export default function LearnPage() {
                   {treeGraph.nodes.map((node) => {
                     const isActive = node.id === activeKnowledgeNodeId;
                     const isHovered = node.id === hoveredGraphNodeId;
+                    const isHighlighted = isActive || isHovered;
                     const dimmed = Boolean(hoveredGraphNodeId && !isHovered);
                     return (
                       <g
                         key={node.id}
                         onClick={() => void handleTreeNodeClick(node.id)}
-                        onMouseEnter={() => setHoveredGraphNodeId(node.id)}
-                        onMouseLeave={() => setHoveredGraphNodeId(null)}
                         className="cursor-pointer"
                         opacity={dimmed ? 0.2 : 1}
+                        style={{ transition: 'opacity 220ms ease' }}
                       >
                         <circle
                           cx={node.x}
                           cy={node.y}
                           r={isHovered ? 12 : 10}
-                          fill={isActive ? '#D39921' : '#5f5b45'}
-                          stroke={isActive ? '#EFE6BD' : '#8f8a6f'}
+                          fill={isHighlighted ? '#D39921' : '#5f5b45'}
+                          stroke={isHighlighted ? '#EFE6BD' : '#8f8a6f'}
                           strokeWidth={2}
+                          onMouseEnter={() => setHoveredGraphNodeId(node.id)}
+                          onMouseLeave={() => setHoveredGraphNodeId(null)}
+                          style={{
+                            transition:
+                              'r 220ms ease, fill 220ms ease, stroke 220ms ease, opacity 220ms ease',
+                          }}
                         />
                         <text
                           x={node.x}
                           y={node.y - 16}
                           fontSize={12}
                           textAnchor="middle"
-                          fill={isHovered ? '#EFE6BD' : '#b9b08a'}
+                          fill={isHighlighted ? '#EFE6BD' : '#b9b08a'}
+                          pointerEvents="none"
+                          style={{
+                            transform: isHovered ? 'translateY(-2px)' : 'translateY(0px)',
+                            transition: 'fill 220ms ease, opacity 220ms ease, transform 220ms ease',
+                          }}
                         >
                           {node.label}
                         </text>
@@ -889,23 +1040,55 @@ export default function LearnPage() {
 
           {activeKnowledgeNode && (
             <section className="grid gap-3">
-              <div>
-                <h4 className="text-sm font-semibold text-[#EFE6BD] mb-1">{activeKnowledgeNode.label}</h4>
-                <p className="text-xs text-[#EFE6BD]/75 m-0">{activeKnowledgeNode.shortDefinition}</p>
+              <div className="rounded-lg border border-border-light bg-surface-alt p-3">
+                <h4 className="text-base font-bold text-[#EFE6BD] mb-1.5">{activeKnowledgeNode.label}</h4>
+                <p className="text-[11px] font-semibold uppercase tracking-[0.08em] text-[#EFE6BD]/65 m-0 mb-1.5">
+                  Short definition
+                </p>
+                <p className="text-sm font-medium leading-relaxed text-[#EFE6BD]/88 m-0">
+                  {activeKnowledgeNode.shortDefinition}
+                </p>
               </div>
 
-              <p className="text-sm text-[#EFE6BD]/85 whitespace-pre-wrap m-0">
-                {activeKnowledgeNode.explanation}
-              </p>
+              <div className="rounded-lg border border-border-light bg-surface-alt p-3">
+                <p className="text-[11px] font-semibold uppercase tracking-[0.08em] text-[#EFE6BD]/65 m-0 mb-2">
+                  Explanation
+                </p>
+                <div
+                  ref={explanationContentRef}
+                  onMouseMove={handleExplanationMouseMove}
+                  onMouseLeave={handleExplanationMouseLeave}
+                  onMouseUp={handleExplanationMouseUp}
+                  className="grid gap-2"
+                >
+                  {activeKnowledgeNode.explanation
+                    .split(/\n{2,}/)
+                    .map((chunk) => chunk.trim())
+                    .filter(Boolean)
+                    .map((paragraph, index) => (
+                      <p
+                        key={`${activeKnowledgeNode.id}-p-${index}`}
+                        className="text-sm font-normal leading-relaxed text-[#EFE6BD]/84 m-0"
+                      >
+                        {paragraph}
+                      </p>
+                    ))}
+                </div>
+              </div>
 
               {activeKnowledgeNode.whyItMatters && (
-                <p className="text-xs text-[#EFE6BD]/70 m-0">
-                  Why it matters: {activeKnowledgeNode.whyItMatters}
-                </p>
+                <div className="rounded-lg border border-border-light bg-surface-alt p-3">
+                  <p className="text-[11px] font-semibold uppercase tracking-[0.08em] text-[#EFE6BD]/65 m-0 mb-1.5">
+                    Why it matters
+                  </p>
+                  <p className="text-sm font-medium leading-relaxed text-[#EFE6BD]/82 m-0">
+                    {activeKnowledgeNode.whyItMatters}
+                  </p>
+                </div>
               )}
 
-              <div className="grid gap-2">
-                <p className="text-xs font-semibold text-[#EFE6BD]/80 uppercase tracking-wide m-0">
+              <div className="rounded-lg border border-border-light bg-surface-alt p-3 grid gap-2">
+                <p className="text-[11px] font-semibold uppercase tracking-[0.08em] text-[#EFE6BD]/65 m-0">
                   Explorable terms
                 </p>
                 <div className="flex flex-wrap gap-2">
@@ -915,7 +1098,7 @@ export default function LearnPage() {
                       type="button"
                       disabled={deepDiveLoading}
                       onClick={() => void handleOpenChildTerm(term.label)}
-                      className="text-xs rounded-full border border-border-light px-2.5 py-1 bg-surface hover:bg-surface-alt transition-colors disabled:opacity-60"
+                      className="text-xs font-medium rounded-full border border-border-light px-2.5 py-1 bg-surface hover:bg-surface-alt transition-colors disabled:opacity-60"
                     >
                       {term.label}
                     </button>
