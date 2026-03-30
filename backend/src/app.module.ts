@@ -12,11 +12,14 @@ import { AuthModule } from './auth/auth.module';
 import { PrismaModule } from './prisma/prisma.module';
 import { MediaModule } from './media/media.module';
 import { DeepDiveModule } from './deep-dive/deep-dive.module';
+import { BullModule } from '@nestjs/bullmq';
+import { getBullMqConfig } from './bullmq/bullmq.config';
 
 @Module({
   imports: [
     PrismaModule,
     AuthModule,
+    BullModule.forRoot(getBullMqConfig()),
     AdminModule,
     CoursesModule,
     DemoModule,

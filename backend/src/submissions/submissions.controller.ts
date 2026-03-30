@@ -19,13 +19,13 @@ export class SubmissionsController {
   constructor(private readonly submissionsService: SubmissionsService) {}
 
   @Post(':submissionId/plan')
-  @HttpCode(200)
+  @HttpCode(202)
   async generatePlan(
     @Param('submissionId', new ParseUUIDPipe()) submissionId: string,
     @CurrentUser() user: AuthUser,
     @Query('force') force?: string,
   ) {
-    return this.submissionsService.generatePlan(
+    return this.submissionsService.enqueueSubmissionPlan(
       user.id,
       submissionId,
       force === 'true',
@@ -34,13 +34,13 @@ export class SubmissionsController {
   }
 
   @Post(':submissionId/review')
-  @HttpCode(200)
+  @HttpCode(202)
   async generateReview(
     @Param('submissionId', new ParseUUIDPipe()) submissionId: string,
     @CurrentUser() user: AuthUser,
     @Query('force') force?: string,
   ) {
-    return this.submissionsService.generateReview(
+    return this.submissionsService.enqueueSubmissionReview(
       user.id,
       submissionId,
       force === 'true',
