@@ -5,7 +5,7 @@ import type { Prisma, ReviewerOutput } from '@prisma/client';
 import { Queue } from 'bullmq';
 
 import { AccessService } from '../access/access.service';
-import { getBullMqConfig } from '../bullmq/bullmq.config';
+import { BullMqUtils } from '../bullmq/bullmq.utils';
 import { SUBMISSIONS_JOBS, SUBMISSIONS_QUEUE } from '../contracts/job.constants';
 import { PlannerService } from '../planner/planner.service';
 import { PrismaService } from '../prisma/prisma.service';
@@ -21,14 +21,13 @@ type EnqueueSubmissionJobResponse = {
 
 @Injectable()
 export class SubmissionsService {
-  private readonly bullMqConfig = getBullMqConfig();
-
   constructor(
     private readonly prisma: PrismaService,
     private readonly accessService: AccessService,
     private readonly plannerService: PlannerService,
     private readonly reviewerService: ReviewerService,
     private readonly rateLimitService: SubmissionRateLimitService,
+    private readonly bullMqUtils: BullMqUtils,
     @InjectQueue(SUBMISSIONS_QUEUE)
     private readonly submissionsQueue: Queue,
   ) {}
@@ -89,7 +88,7 @@ export class SubmissionsService {
       await this.markCompleted(bullMqJobId);
       return plan;
     } catch (error) {
-      await this.markFailed(bullMqJobId, this.toErrorMessage(error));
+      await this.markFailed(bullMqJobId, this.bullMqUtils.toErrorMessage(error));
       throw error;
     }
   }
@@ -112,7 +111,7 @@ export class SubmissionsService {
       await this.markCompleted(bullMqJobId);
       return review;
     } catch (error) {
-      await this.markFailed(bullMqJobId, this.toErrorMessage(error));
+      await this.markFailed(bullMqJobId, this.bullMqUtils.toErrorMessage(error));
       throw error;
     }
   }
@@ -280,10 +279,10 @@ export class SubmissionsService {
     try {
       const job = await this.submissionsQueue.add(jobName, payload, {
         jobId,
-        attempts: this.normalizedAttempts(),
+        attempts: this.bullMqUtils.normalizedAttempts(),
         backoff: {
           type: 'exponential',
-          delay: this.normalizedBackoffMs(),
+          delay: this.bullMqUtils.normalizedBackoffMs(),
         },
       });
 
@@ -303,7 +302,7 @@ export class SubmissionsService {
         data: {
           status: 'failed',
           failedAt: new Date(),
-          errorMessage: this.toErrorMessage(error),
+          errorMessage: this.bullMqUtils.toErrorMessage(error),
         },
       });
 
@@ -350,29 +349,5 @@ export class SubmissionsService {
         errorMessage,
       },
     });
-  }
-
-  private normalizedAttempts(): number {
-    const attempts = this.bullMqConfig.job.attempts;
-    if (!Number.isFinite(attempts) || attempts < 1) {
-      return 3;
-    }
-    return Math.floor(attempts);
-  }
-
-  private normalizedBackoffMs(): number {
-    const backoff = this.bullMqConfig.job.backoff;
-    if (!Number.isFinite(backoff) || backoff < 0) {
-      return 5000;
-    }
-    return Math.floor(backoff);
-  }
-
-  private toErrorMessage(error: unknown): string {
-    if (error instanceof Error) {
-      return error.message.slice(0, 1000);
-    }
-
-    return 'Background job failed';
   }
 }

@@ -61,6 +61,8 @@ describe('DeepDiveService', () => {
       prisma as never,
       accessService as never,
       generationService,
+      {} as never,
+      {} as never,
     );
 
     const result = await service.openRoot(user, {
@@ -114,6 +116,8 @@ describe('DeepDiveService', () => {
       prisma as never,
       {} as never,
       generationService,
+      {} as never,
+      {} as never,
     );
 
     const result = await service.openChild(user, {
@@ -161,6 +165,8 @@ describe('DeepDiveService', () => {
       prisma as never,
       {} as never,
       { generate: jest.fn() },
+      {} as never,
+      {} as never,
     );
 
     await expect(

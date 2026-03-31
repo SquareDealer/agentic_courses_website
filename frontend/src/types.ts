@@ -137,6 +137,13 @@ export type GetKnowledgeNodeResponse = {
   rootTree: KnowledgeNodeTreeItem[];
 };
 
+export type DeepDiveJobStatusResponse = {
+  jobId: string;
+  status: 'queued' | 'processing' | 'completed' | 'failed';
+  result?: OpenDeepDiveResponse;
+  errorMessage?: string;
+};
+
 /* ── Auth / User ────────────────────────────────────── */
 
 export type User = {

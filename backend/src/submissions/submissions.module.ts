@@ -3,6 +3,7 @@ import { Module } from '@nestjs/common';
 
 import { AccessModule } from '../access/access.module';
 import { AuthModule } from '../auth/auth.module';
+import { BullMqUtils } from '../bullmq/bullmq.utils';
 import { SUBMISSIONS_QUEUE } from '../contracts/job.constants';
 import { PlannerModule } from '../planner/planner.module';
 import { ReviewerModule } from '../reviewer/reviewer.module';
@@ -20,6 +21,6 @@ import { SubmissionsService } from './submissions.service';
     BullModule.registerQueue({ name: SUBMISSIONS_QUEUE }),
   ],
   controllers: [SubmissionsController],
-  providers: [SubmissionsService, SubmissionRateLimitService, SubmissionsProcessor],
+  providers: [BullMqUtils, SubmissionsService, SubmissionRateLimitService, SubmissionsProcessor],
 })
 export class SubmissionsModule {}

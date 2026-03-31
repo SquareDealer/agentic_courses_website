@@ -18,6 +18,7 @@ import {
   getTask,
   reviewSpec,
   submitTask,
+  waitForDeepDiveJob,
   waitForSubmissionPlan,
   waitForSubmissionReview,
 } from '../lib/api';
@@ -677,13 +678,15 @@ export default function LearnPage() {
     setDeepDiveError(null);
 
     try {
-      const response = await openDeepDiveRoot({
+      const enqueueResponse = await openDeepDiveRoot({
         term: selectedModuleTerm,
         contextText: moduleContentWithInlineImages,
         sourceType: 'MODULE_TERM',
         courseId,
         moduleId,
       });
+
+      const response = await waitForDeepDiveJob(enqueueResponse.jobId);
 
       applyDeepDivePayload(response);
     } catch (error) {
@@ -702,11 +705,13 @@ export default function LearnPage() {
     setDeepDiveError(null);
 
     try {
-      const response = await openDeepDiveChild({
+      const enqueueResponse = await openDeepDiveChild({
         term,
         parentNodeId: activeKnowledgeNodeId,
         contextText: moduleContentWithInlineImages,
       });
+
+      const response = await waitForDeepDiveJob(enqueueResponse.jobId);
 
       applyDeepDivePayload(response);
     } catch (error) {
@@ -738,11 +743,14 @@ export default function LearnPage() {
       setDeepDiveError(null);
 
       try {
-        const response = await openDeepDiveChild({
+        const enqueueResponse = await openDeepDiveChild({
           term: selectedModuleTerm,
           parentNodeId,
           contextText: localContext,
         });
+
+        const response = await waitForDeepDiveJob(enqueueResponse.jobId);
+
         applyDeepDivePayload(response);
       } catch (error) {
         setDeepDiveError(error instanceof Error ? error.message : 'Deep Dive child open failed');
