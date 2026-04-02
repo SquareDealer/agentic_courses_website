@@ -11,6 +11,7 @@ import type {
   CreateModuleDto,
   CreateTaskDto,
   DeepDiveSourceType,
+  DeepDiveJobStatusResponse,
   GrantCourseAccessDto,
   GetKnowledgeNodeResponse,
   LatestSubmissionResponse,
@@ -19,7 +20,6 @@ import type {
   OpenDeepDiveResponse,
   PreparedUpload,
   PrepareUploadDto,
-  ReviewRecord,
   TaskRecord,
   UpdateMediaDto,
   UpdateCourseDto,
@@ -29,9 +29,28 @@ import type {
 } from '../types';
 
 const API_BASE_URL = import.meta.env.VITE_API_BASE_URL ?? 'http://localhost:3000';
+const DEFAULT_SUBMISSION_POLL_TIMEOUT_MS = 120000;
+const DEFAULT_SUBMISSION_POLL_INTERVAL_MS = 1500;
+const DEFAULT_DEEP_DIVE_POLL_TIMEOUT_MS = 120000;
+const DEFAULT_DEEP_DIVE_POLL_INTERVAL_MS = 1200;
 
 type ApiErrorPayload = {
   message?: string | string[];
+};
+
+type SubmissionJobEnqueueResponse = {
+  jobId: string;
+  status: 'queued';
+};
+
+type SubmissionPollOptions = {
+  timeoutMs?: number;
+  intervalMs?: number;
+};
+
+type DeepDivePollOptions = {
+  timeoutMs?: number;
+  intervalMs?: number;
 };
 
 export class ApiError extends Error {
@@ -145,15 +164,86 @@ export function submitTask(taskId: string, specMarkdown: string) {
 }
 
 export function generatePlan(submissionId: string) {
-  return requestJson<{ planMarkdown: string }>(`/submissions/${submissionId}/plan`, {
+  return requestJson<SubmissionJobEnqueueResponse>(`/submissions/${submissionId}/plan`, {
     method: 'POST',
   });
 }
 
 export function reviewSpec(submissionId: string) {
-  return requestJson<{ review: ReviewRecord }>(`/submissions/${submissionId}/review`, {
+  return requestJson<SubmissionJobEnqueueResponse>(`/submissions/${submissionId}/review`, {
     method: 'POST',
   });
+}
+
+function sleep(ms: number) {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+async function waitForSubmissionOutput<T>(
+  taskId: string,
+  submissionId: string,
+  options: SubmissionPollOptions,
+  pick: (submission: LatestSubmissionResponse) => T | undefined,
+) {
+  const timeoutMs = options.timeoutMs ?? DEFAULT_SUBMISSION_POLL_TIMEOUT_MS;
+  const intervalMs = options.intervalMs ?? DEFAULT_SUBMISSION_POLL_INTERVAL_MS;
+  const startedAt = Date.now();
+
+  while (Date.now() - startedAt < timeoutMs) {
+    try {
+      const latest = await getLatestSubmission(taskId);
+      if (latest.submission.id === submissionId) {
+        const output = pick(latest);
+        if (output !== undefined) {
+          return output;
+        }
+      }
+    } catch (error) {
+      if (!(error instanceof ApiError && error.status === 404)) {
+        throw error;
+      }
+    }
+
+    await sleep(intervalMs);
+  }
+
+  throw new ApiError(408, 'Timed out waiting for generation result');
+}
+
+export function waitForSubmissionPlan(
+  taskId: string,
+  submissionId: string,
+  options: SubmissionPollOptions = {},
+) {
+  return waitForSubmissionOutput(
+    taskId,
+    submissionId,
+    options,
+    (submission) =>
+      submission.plan
+        ? {
+            planMarkdown: submission.plan.planMarkdown,
+          }
+        : undefined,
+  );
+}
+
+export function waitForSubmissionReview(
+  taskId: string,
+  submissionId: string,
+  options: SubmissionPollOptions = {},
+) {
+  return waitForSubmissionOutput(
+    taskId,
+    submissionId,
+    options,
+    (submission) =>
+      submission.review
+        ? {
+            review: submission.review,
+          }
+        : undefined,
+  );
 }
 
 /* ── Admin: users ───────────────────────────────────── */
@@ -362,7 +452,7 @@ export function openDeepDiveRoot(input: {
   courseId: string;
   moduleId: string;
 }) {
-  return requestJson<OpenDeepDiveResponse>('/deep-dive/open-root', {
+  return requestJson<SubmissionJobEnqueueResponse>('/deep-dive/open-root', {
     method: 'POST',
     body: JSON.stringify(input),
   });
@@ -373,10 +463,43 @@ export function openDeepDiveChild(input: {
   parentNodeId: string;
   contextText: string;
 }) {
-  return requestJson<OpenDeepDiveResponse>('/deep-dive/open-child', {
+  return requestJson<SubmissionJobEnqueueResponse>('/deep-dive/open-child', {
     method: 'POST',
     body: JSON.stringify(input),
   });
+}
+
+export function getDeepDiveJobStatus(jobId: string) {
+  return requestJson<DeepDiveJobStatusResponse>(`/deep-dive/jobs/${jobId}`);
+}
+
+export async function waitForDeepDiveJob(
+  jobId: string,
+  options: DeepDivePollOptions = {},
+) {
+  const timeoutMs = options.timeoutMs ?? DEFAULT_DEEP_DIVE_POLL_TIMEOUT_MS;
+  const intervalMs = options.intervalMs ?? DEFAULT_DEEP_DIVE_POLL_INTERVAL_MS;
+  const startedAt = Date.now();
+
+  while (Date.now() - startedAt < timeoutMs) {
+    const status = await getDeepDiveJobStatus(jobId);
+
+    if (status.status === 'completed') {
+      if (!status.result) {
+        throw new ApiError(500, 'Deep Dive job completed without result');
+      }
+
+      return status.result;
+    }
+
+    if (status.status === 'failed') {
+      throw new ApiError(500, status.errorMessage ?? 'Deep Dive generation failed');
+    }
+
+    await sleep(intervalMs);
+  }
+
+  throw new ApiError(408, 'Timed out waiting for Deep Dive result');
 }
 
 export function getKnowledgeNode(nodeId: string) {

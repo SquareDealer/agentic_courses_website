@@ -1,13 +1,3 @@
----
-# Spec: Module 1 MVP Foundation
-
-**Status:** Draft
-**Author:** AI-generated
-**Date:** 2026-03-04
-**Version:** 1.0
-
----
-
 ## Problem
 
 The repository currently has no implementation for the platform's core learning and administration flows. The product needs a minimal but complete foundation that lets guests browse published courses, lets authenticated users register and start a restricted demo, and lets admins manage catalog content and course access. Without this slice, there is no secure way to validate the course model, enforce access rules, or operate the platform manually during early testing.

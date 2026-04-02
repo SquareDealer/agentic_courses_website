@@ -2,6 +2,7 @@ import {
   Body,
   Controller,
   Get,
+  HttpCode,
   Param,
   ParseUUIDPipe,
   Post,
@@ -21,19 +22,29 @@ export class DeepDiveController {
   constructor(private readonly deepDiveService: DeepDiveService) {}
 
   @Post('deep-dive/open-root')
+  @HttpCode(202)
   async openRoot(
     @CurrentUser() user: AuthUser,
     @Body() input: OpenRootRequestDto,
   ) {
-    return this.deepDiveService.openRoot(user, input);
+    return this.deepDiveService.enqueueOpenRoot(user, input);
   }
 
   @Post('deep-dive/open-child')
+  @HttpCode(202)
   async openChild(
     @CurrentUser() user: AuthUser,
     @Body() input: OpenChildRequestDto,
   ) {
-    return this.deepDiveService.openChild(user, input);
+    return this.deepDiveService.enqueueOpenChild(user, input);
+  }
+
+  @Get('deep-dive/jobs/:jobId')
+  async getDeepDiveJobStatus(
+    @CurrentUser() user: AuthUser,
+    @Param('jobId', new ParseUUIDPipe()) jobId: string,
+  ) {
+    return this.deepDiveService.getDeepDiveJobStatus(user, jobId);
   }
 
   @Get('knowledge-node/:nodeId')

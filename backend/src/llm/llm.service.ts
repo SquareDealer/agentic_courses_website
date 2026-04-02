@@ -51,7 +51,7 @@ export class LlmService {
       const timeoutId = setTimeout(() => controller.abort(), config.timeoutMs);
 
       try {
-        const body: any = {
+        const body: Record<string, unknown> = {
           model: input.model,
           messages: input.messages,
           temperature: input.temperature ?? config.temperature,

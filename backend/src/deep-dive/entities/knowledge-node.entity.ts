@@ -3,6 +3,7 @@ export class KnowledgeNodeEntity {
   userId!: string;
   label!: string;
   normalizedLabel!: string;
+  embedding!: number[];
   parentNodeId!: string | null;
   rootNodeId!: string;
   depth!: number;

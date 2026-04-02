@@ -18,6 +18,9 @@ import {
   getTask,
   reviewSpec,
   submitTask,
+  waitForDeepDiveJob,
+  waitForSubmissionPlan,
+  waitForSubmissionReview,
 } from '../lib/api';
 import type {
   KnowledgeNode,
@@ -366,8 +369,14 @@ export default function LearnPage() {
     setPlanLoading(true);
     setPlanError(null);
     try {
+      const taskId = taskRecord?.id;
+      if (!taskId) {
+        throw new Error('Final task is not available for this module.');
+      }
+
       const submissionId = await ensureSubmissionForCurrentSpec();
-      const response = await generatePlan(submissionId);
+      await generatePlan(submissionId);
+      const response = await waitForSubmissionPlan(taskId, submissionId);
       setPlanMarkdown(response.planMarkdown);
     } catch (error) {
       setPlanError(error instanceof Error ? error.message : 'Plan generation failed');
@@ -380,8 +389,14 @@ export default function LearnPage() {
     setReviewLoading(true);
     setReviewError(null);
     try {
+      const taskId = taskRecord?.id;
+      if (!taskId) {
+        throw new Error('Final task is not available for this module.');
+      }
+
       const submissionId = await ensureSubmissionForCurrentSpec();
-      const response = await reviewSpec(submissionId);
+      await reviewSpec(submissionId);
+      const response = await waitForSubmissionReview(taskId, submissionId);
       setReview(response.review);
     } catch (error) {
       setReviewError(error instanceof Error ? error.message : 'Review failed');
@@ -663,13 +678,15 @@ export default function LearnPage() {
     setDeepDiveError(null);
 
     try {
-      const response = await openDeepDiveRoot({
+      const enqueueResponse = await openDeepDiveRoot({
         term: selectedModuleTerm,
         contextText: moduleContentWithInlineImages,
         sourceType: 'MODULE_TERM',
         courseId,
         moduleId,
       });
+
+      const response = await waitForDeepDiveJob(enqueueResponse.jobId);
 
       applyDeepDivePayload(response);
     } catch (error) {
@@ -688,11 +705,13 @@ export default function LearnPage() {
     setDeepDiveError(null);
 
     try {
-      const response = await openDeepDiveChild({
+      const enqueueResponse = await openDeepDiveChild({
         term,
         parentNodeId: activeKnowledgeNodeId,
         contextText: moduleContentWithInlineImages,
       });
+
+      const response = await waitForDeepDiveJob(enqueueResponse.jobId);
 
       applyDeepDivePayload(response);
     } catch (error) {
@@ -724,11 +743,14 @@ export default function LearnPage() {
       setDeepDiveError(null);
 
       try {
-        const response = await openDeepDiveChild({
+        const enqueueResponse = await openDeepDiveChild({
           term: selectedModuleTerm,
           parentNodeId,
           contextText: localContext,
         });
+
+        const response = await waitForDeepDiveJob(enqueueResponse.jobId);
+
         applyDeepDivePayload(response);
       } catch (error) {
         setDeepDiveError(error instanceof Error ? error.message : 'Deep Dive child open failed');

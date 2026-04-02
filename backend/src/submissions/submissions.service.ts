@@ -1,13 +1,23 @@
+import { InjectQueue } from '@nestjs/bullmq';
 import { Injectable, NotFoundException } from '@nestjs/common';
 
-import type { ReviewerOutput } from '@prisma/client';
+import type { Prisma, ReviewerOutput } from '@prisma/client';
+import { Queue } from 'bullmq';
 
 import { AccessService } from '../access/access.service';
+import { BullMqUtils } from '../bullmq/bullmq.utils';
+import { SUBMISSIONS_JOBS, SUBMISSIONS_QUEUE } from '../contracts/job.constants';
 import { PlannerService } from '../planner/planner.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { ReviewerService } from '../reviewer/reviewer.service';
 import type { ReviewResponseDto } from './dto/review-response.dto';
 import { SubmissionRateLimitService } from './submission-rate-limit.service';
+import type { SubmissionPlanJob, SubmissionReviewJob } from '../contracts/job.types';
+
+type EnqueueSubmissionJobResponse = {
+  jobId: string;
+  status: 'queued';
+};
 
 @Injectable()
 export class SubmissionsService {
@@ -17,9 +27,96 @@ export class SubmissionsService {
     private readonly plannerService: PlannerService,
     private readonly reviewerService: ReviewerService,
     private readonly rateLimitService: SubmissionRateLimitService,
+    private readonly bullMqUtils: BullMqUtils,
+    @InjectQueue(SUBMISSIONS_QUEUE)
+    private readonly submissionsQueue: Queue,
   ) {}
 
-  async generatePlan(userId: string, submissionId: string, force = false, role?: string) {
+  async enqueueSubmissionPlan(
+    userId: string,
+    submissionId: string,
+    force = false,
+    role?: string,
+  ): Promise<EnqueueSubmissionJobResponse> {
+    await this.getOwnedSubmission(userId, submissionId, role);
+    this.rateLimitService.assertWithinLimit(userId, 'plan');
+
+    const payload: SubmissionPlanJob = {
+      userId,
+      submissionId,
+      force,
+      role,
+    };
+
+    return this.enqueueSubmissionJob(SUBMISSIONS_JOBS.PLAN, payload);
+  }
+
+  async enqueueSubmissionReview(
+    userId: string,
+    submissionId: string,
+    force = false,
+    role?: string,
+  ): Promise<EnqueueSubmissionJobResponse> {
+    await this.getOwnedSubmission(userId, submissionId, role);
+    this.rateLimitService.assertWithinLimit(userId, 'review');
+
+    const payload: SubmissionReviewJob = {
+      userId,
+      submissionId,
+      force,
+      role,
+    };
+
+    return this.enqueueSubmissionJob(SUBMISSIONS_JOBS.REVIEW, payload);
+  }
+
+  async handleSubmissionPlan(data: SubmissionPlanJob, bullMqJobId: string) {
+    if (!data?.userId || !data?.submissionId) {
+      await this.markFailed(bullMqJobId, 'Invalid job payload for submissions plan');
+      throw new NotFoundException('Invalid job payload for submissions plan');
+    }
+
+    await this.markProcessing(bullMqJobId);
+
+    try {
+      const plan = await this.generatePlan(
+        data.userId,
+        data.submissionId,
+        data.force,
+        data.role,
+      );
+      await this.markCompleted(bullMqJobId);
+      return plan;
+    } catch (error) {
+      await this.markFailed(bullMqJobId, this.bullMqUtils.toErrorMessage(error));
+      throw error;
+    }
+  }
+
+  async handleSubmissionReview(data: SubmissionReviewJob, bullMqJobId: string) {
+    if (!data?.userId || !data?.submissionId) {
+      await this.markFailed(bullMqJobId, 'Invalid job payload for submissions review');
+      throw new NotFoundException('Invalid job payload for submissions review');
+    }
+
+    await this.markProcessing(bullMqJobId);
+
+    try {
+      const review = await this.generateReview(
+        data.userId,
+        data.submissionId,
+        data.force,
+        data.role,
+      );
+      await this.markCompleted(bullMqJobId);
+      return review;
+    } catch (error) {
+      await this.markFailed(bullMqJobId, this.bullMqUtils.toErrorMessage(error));
+      throw error;
+    }
+  }
+
+  private async generatePlan(userId: string, submissionId: string, force = false, role?: string) {
     const submission = await this.getOwnedSubmission(userId, submissionId, role);
 
     if (submission.plannerOutput && !force) {
@@ -27,8 +124,6 @@ export class SubmissionsService {
         planMarkdown: submission.plannerOutput.planMarkdown,
       };
     }
-
-    this.rateLimitService.assertWithinLimit(userId, 'plan');
 
     const generated = await this.plannerService.generatePlan({
       specMarkdown: submission.specMarkdown,
@@ -59,7 +154,7 @@ export class SubmissionsService {
     };
   }
 
-  async generateReview(userId: string, submissionId: string, force = false, role?: string) {
+  private async generateReview(userId: string, submissionId: string, force = false, role?: string) {
     const submission = await this.getOwnedSubmission(userId, submissionId, role);
 
     if (submission.reviewerOutput && !force) {
@@ -67,8 +162,6 @@ export class SubmissionsService {
         review: this.mapReview(submission.reviewerOutput),
       };
     }
-
-    this.rateLimitService.assertWithinLimit(userId, 'review');
 
     const generated = await this.reviewerService.generateReview({
       rubricMarkdown: submission.task.rubricMarkdown,
@@ -156,5 +249,105 @@ export class SubmissionsService {
       suggestions:
         reviewerOutput.suggestionsJson as ReviewResponseDto['suggestions'],
     };
+  }
+
+  private async enqueueSubmissionJob(
+    jobName: (typeof SUBMISSIONS_JOBS)[keyof typeof SUBMISSIONS_JOBS],
+    payload: SubmissionPlanJob | SubmissionReviewJob,
+  ): Promise<EnqueueSubmissionJobResponse> {
+    const backgroundJob = await this.prisma.backgroundJob.create({
+      data: {
+        queue: SUBMISSIONS_QUEUE,
+        jobName,
+        payload: payload as unknown as Prisma.InputJsonValue,
+        bullMqJobId: null,
+        status: 'queued',
+      },
+    });
+
+    const jobId = backgroundJob.id;
+
+    await this.prisma.backgroundJob.update({
+      where: {
+        id: backgroundJob.id,
+      },
+      data: {
+        bullMqJobId: jobId,
+      },
+    });
+
+    try {
+      const job = await this.submissionsQueue.add(jobName, payload, {
+        jobId,
+        attempts: this.bullMqUtils.normalizedAttempts(),
+        backoff: {
+          type: 'exponential',
+          delay: this.bullMqUtils.normalizedBackoffMs(),
+        },
+      });
+
+      if (job.id === undefined || job.id === null) {
+        throw new Error('BullMQ job id is missing');
+      }
+
+      return {
+        jobId: String(job.id),
+        status: 'queued',
+      };
+    } catch (error) {
+      await this.prisma.backgroundJob.update({
+        where: {
+          id: backgroundJob.id,
+        },
+        data: {
+          status: 'failed',
+          failedAt: new Date(),
+          errorMessage: this.bullMqUtils.toErrorMessage(error),
+        },
+      });
+
+      throw error;
+    }
+  }
+
+  private async markProcessing(bullMqJobId: string): Promise<void> {
+    await this.prisma.backgroundJob.updateMany({
+      where: {
+        bullMqJobId,
+      },
+      data: {
+        status: 'processing',
+        startedAt: new Date(),
+        failedAt: null,
+        completedAt: null,
+        errorMessage: null,
+      },
+    });
+  }
+
+  private async markCompleted(bullMqJobId: string): Promise<void> {
+    await this.prisma.backgroundJob.updateMany({
+      where: {
+        bullMqJobId,
+      },
+      data: {
+        status: 'completed',
+        completedAt: new Date(),
+        errorMessage: null,
+      },
+    });
+  }
+
+  private async markFailed(bullMqJobId: string, errorMessage: string): Promise<void> {
+    await this.prisma.backgroundJob.updateMany({
+      where: {
+        bullMqJobId,
+      },
+      data: {
+        status: 'failed',
+        failedAt: new Date(),
+        errorMessage,
+      },
+    });
   }
 }

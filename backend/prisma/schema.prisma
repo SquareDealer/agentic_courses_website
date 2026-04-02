@@ -4,7 +4,6 @@ generator client {
 
 datasource db {
   provider = "postgresql"
-  url      = env("DATABASE_URL")
 }
 
 enum Role {
@@ -239,4 +238,27 @@ model KnowledgeNode {
   @@index([userId, rootNodeId])
   @@index([rootNodeId, depth])
   @@map("knowledge_nodes")
+}
+
+model BackgroundJob {
+  id           String    @id @default(uuid())
+  queue        String
+  jobName      String
+  bullMqJobId  String?   @unique
+  payload      Json
+  status       JobStatus @default(queued)
+  errorMessage String?
+  queuedAt     DateTime  @default(now())
+  startedAt    DateTime?
+  completedAt  DateTime?
+  failedAt     DateTime?
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+}
+
+enum JobStatus {
+  queued
+  processing
+  completed
+  failed
 }

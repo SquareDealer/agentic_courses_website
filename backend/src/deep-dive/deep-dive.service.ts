@@ -16,14 +16,33 @@ import type { ExplorableTermDto } from './dto/explorable-term.dto';
 import type { GetKnowledgeNodeResponseDto } from './dto/get-knowledge-node-response.dto';
 import type { KnowledgeNodeDto } from './dto/knowledge-node.dto';
 import type { KnowledgeNodeTreeItemDto } from './dto/knowledge-node-tree-item.dto';
-import type { OpenChildRequestDto } from './dto/open-child-request.dto';
+import { OpenChildRequestDto } from './dto/open-child-request.dto';
 import type { OpenDeepDiveResponseDto } from './dto/open-deep-dive-response.dto';
-import type { OpenRootRequestDto } from './dto/open-root-request.dto';
+import { OpenRootRequestDto } from './dto/open-root-request.dto';
 import {
   DEEP_DIVE_GENERATION_SERVICE,
   type DeepDiveGenerationService,
 } from './generation/deep-dive-generation.service';
 import { normalizeTerm } from './utils/normalize-term';
+import { DeepDiveOpenRootJob, DeepDiveOpenChildJob } from '../contracts/job.types';
+import { BullMqUtils } from '../bullmq/bullmq.utils';
+import { DEEP_DIVE_JOBS, DEEP_DIVE_QUEUE } from '../contracts/job.constants';
+import { InjectQueue } from '@nestjs/bullmq';
+import { Queue } from 'bullmq';
+import { plainToInstance } from 'class-transformer';
+import { validateSync } from 'class-validator';
+
+type EnqueueDeepDiveJobResponse = {
+  jobId: string;
+  status: 'queued';
+}
+
+type DeepDiveJobStatusResponse = {
+  jobId: string;
+  status: 'queued' | 'processing' | 'completed' | 'failed';
+  result?: OpenDeepDiveResponseDto;
+  errorMessage?: string;
+};
 
 type KnowledgeNodeRecord = {
   id: string;
@@ -47,7 +66,317 @@ export class DeepDiveService {
     private readonly accessService: AccessService,
     @Inject(DEEP_DIVE_GENERATION_SERVICE)
     private readonly generationService: DeepDiveGenerationService,
+    @InjectQueue(DEEP_DIVE_QUEUE)
+    private readonly deepDiveQueue: Queue,
+    private readonly bullMqUtils: BullMqUtils,
   ) {}
+
+  async enqueueOpenRoot(
+    user: AuthUser,
+    input: OpenRootRequestDto,
+  ): Promise<EnqueueDeepDiveJobResponse> {
+    const payload: DeepDiveOpenRootJob = {
+      id: randomUUID(),
+      payload: {
+        term: input.term,
+        contextText: input.contextText,
+        sourceType: input.sourceType,
+        courseId: input.courseId,
+        moduleId: input.moduleId,
+      },
+      userContext: user,
+    };
+
+    return this.enqueueDeepDiveJob(DEEP_DIVE_JOBS.OPEN_ROOT, payload);
+  }
+
+  async enqueueOpenChild(
+    user: AuthUser,
+    input: OpenChildRequestDto,
+  ): Promise<EnqueueDeepDiveJobResponse> {
+    const payload: DeepDiveOpenChildJob = {
+      id: randomUUID(),
+      payload: {
+        term: input.term,
+        parentNodeId: input.parentNodeId,
+        contextText: input.contextText,
+      },
+      userContext: user,
+    };
+
+    return this.enqueueDeepDiveJob(DEEP_DIVE_JOBS.OPEN_CHILD, payload);
+  }
+
+  async getDeepDiveJobStatus(
+    user: AuthUser,
+    jobId: string,
+  ): Promise<DeepDiveJobStatusResponse> {
+    const backgroundJob = await this.prisma.backgroundJob.findUnique({
+      where: {
+        id: jobId,
+      },
+      select: {
+        id: true,
+        queue: true,
+        bullMqJobId: true,
+        payload: true,
+        status: true,
+        errorMessage: true,
+      },
+    });
+
+    if (!backgroundJob || backgroundJob.queue !== DEEP_DIVE_QUEUE) {
+      throw new NotFoundException('Job not found');
+    }
+
+    const ownerUserId = this.extractJobOwnerId(backgroundJob.payload);
+    if (user.role !== 'ADMIN' && ownerUserId !== user.id) {
+      throw new ForbiddenException('Job does not belong to current user');
+    }
+
+    if (backgroundJob.status === 'failed') {
+      return {
+        jobId: backgroundJob.id,
+        status: 'failed',
+        errorMessage: backgroundJob.errorMessage ?? 'Background job failed',
+      };
+    }
+
+    if (backgroundJob.status !== 'completed') {
+      return {
+        jobId: backgroundJob.id,
+        status: backgroundJob.status,
+      };
+    }
+
+    if (!backgroundJob.bullMqJobId) {
+      return {
+        jobId: backgroundJob.id,
+        status: 'completed',
+      };
+    }
+
+    const job = await this.deepDiveQueue.getJob(backgroundJob.bullMqJobId);
+    const result = job?.returnvalue as OpenDeepDiveResponseDto | undefined;
+
+    return {
+      jobId: backgroundJob.id,
+      status: 'completed',
+      result,
+    };
+  }
+
+  async handleOpenRoot(data: DeepDiveOpenRootJob, bullMqJobId: string) {
+    const parsed = this.parseOpenRootJob(data);
+    if (!parsed) {
+      await this.markFailed(bullMqJobId, 'Invalid job payload for open root operation');
+      throw new NotFoundException('Invalid job data');
+    }
+
+    await this.markProcessing(bullMqJobId);
+
+    try {
+      const rootNode = await this.openRoot(parsed.userContext, parsed.input);
+      await this.markCompleted(bullMqJobId);
+      return rootNode;
+    } catch (error) {
+      await this.markFailed(bullMqJobId, this.bullMqUtils.toErrorMessage(error));
+      throw error;
+    }
+  }
+
+  async handleOpenChild(data: DeepDiveOpenChildJob, bullMqJobId: string) {
+    const parsed = this.parseOpenChildJob(data);
+    if (!parsed) {
+      await this.markFailed(bullMqJobId, 'Invalid job payload for open child operation');
+      throw new NotFoundException('Invalid job data');
+    }
+
+    await this.markProcessing(bullMqJobId);
+
+    try {
+      const childNode = await this.openChild(parsed.userContext, parsed.input);
+      await this.markCompleted(bullMqJobId);
+      return childNode;
+    } catch (error) {
+      await this.markFailed(bullMqJobId, this.bullMqUtils.toErrorMessage(error));
+      throw error;
+    }
+  }
+
+  private parseOpenRootJob(job: DeepDiveOpenRootJob): {
+    userContext: AuthUser;
+    input: OpenRootRequestDto;
+  } | null {
+    if (!job?.id || !this.isValidAuthUser(job.userContext)) {
+      return null;
+    }
+
+    const input = plainToInstance(OpenRootRequestDto, job.payload);
+    const errors = validateSync(input, {
+      whitelist: true,
+      forbidNonWhitelisted: false,
+    });
+
+    if (errors.length > 0) {
+      return null;
+    }
+
+    return {
+      userContext: job.userContext,
+      input,
+    };
+  }
+
+  private parseOpenChildJob(job: DeepDiveOpenChildJob): {
+    userContext: AuthUser;
+    input: OpenChildRequestDto;
+  } | null {
+    if (!job?.id || !this.isValidAuthUser(job.userContext)) {
+      return null;
+    }
+
+    const input = plainToInstance(OpenChildRequestDto, job.payload);
+    const errors = validateSync(input, {
+      whitelist: true,
+      forbidNonWhitelisted: false,
+    });
+
+    if (errors.length > 0) {
+      return null;
+    }
+
+    return {
+      userContext: job.userContext,
+      input,
+    };
+  }
+
+  private isValidAuthUser(user: unknown): user is AuthUser {
+    if (!user || typeof user !== 'object') {
+      return false;
+    }
+
+    const candidate = user as Partial<AuthUser>;
+    return (
+      typeof candidate.id === 'string' &&
+      typeof candidate.email === 'string' &&
+      (candidate.role === 'USER' || candidate.role === 'ADMIN')
+    );
+  }
+
+  private extractJobOwnerId(payload: Prisma.JsonValue): string | null {
+    if (!payload || typeof payload !== 'object' || Array.isArray(payload)) {
+      return null;
+    }
+
+    const userContext = (payload as Record<string, unknown>).userContext;
+    if (!userContext || typeof userContext !== 'object' || Array.isArray(userContext)) {
+      return null;
+    }
+
+    const userId = (userContext as Record<string, unknown>).id;
+    return typeof userId === 'string' ? userId : null;
+  }
+
+  private async enqueueDeepDiveJob(
+    jobName: (typeof DEEP_DIVE_JOBS)[keyof typeof DEEP_DIVE_JOBS],
+    payload: DeepDiveOpenRootJob | DeepDiveOpenChildJob,
+  ): Promise<EnqueueDeepDiveJobResponse> {
+    const backgroundJob = await this.prisma.backgroundJob.create({
+      data: {
+        queue: DEEP_DIVE_QUEUE,
+        jobName,
+        payload: payload as unknown as Prisma.InputJsonValue,
+        bullMqJobId: null,
+        status: 'queued',
+      },
+    });
+
+    const jobId = backgroundJob.id;
+
+    await this.prisma.backgroundJob.update({
+      where: {
+        id: backgroundJob.id,
+      },
+      data: {
+        bullMqJobId: jobId,
+      },
+    });
+
+    try {
+      const job = await this.deepDiveQueue.add(jobName, payload, {
+        jobId,
+        attempts: this.bullMqUtils.normalizedAttempts(),
+        backoff: {
+          type: 'exponential',
+          delay: this.bullMqUtils.normalizedBackoffMs(),
+        },
+      });
+
+      if (job.id === undefined || job.id === null) {
+        throw new Error('BullMQ job id is missing');
+      }
+
+      return {
+        jobId: String(job.id),
+        status: 'queued',
+      };
+    } catch (error) {
+      await this.prisma.backgroundJob.update({
+        where: {
+          id: backgroundJob.id,
+        },
+        data: {
+          status: 'failed',
+          failedAt: new Date(),
+          errorMessage: this.bullMqUtils.toErrorMessage(error),
+        },
+      });
+      throw error;
+    }
+  }
+
+  private async markProcessing(bullMqJobId: string): Promise<void> {
+    await this.prisma.backgroundJob.updateMany({
+      where: {
+        bullMqJobId,
+      },
+      data: {
+        status: 'processing',
+        startedAt: new Date(),
+        failedAt: null,
+        completedAt: null,
+        errorMessage: null,
+      },
+    });
+  }
+
+  private async markCompleted(bullMqJobId: string): Promise<void> {
+    await this.prisma.backgroundJob.updateMany({
+      where: {
+        bullMqJobId,
+      },
+      data: {
+        status: 'completed',
+        completedAt: new Date(),
+        errorMessage: null,
+      },
+    });
+  }
+
+  private async markFailed(bullMqJobId: string, errorMessage: string): Promise<void> {
+    await this.prisma.backgroundJob.updateMany({
+      where: {
+        bullMqJobId,
+      },
+      data: {
+        status: 'failed',
+        failedAt: new Date(),
+        errorMessage,
+      },
+    });
+  }
 
   async openRoot(
     user: AuthUser,
